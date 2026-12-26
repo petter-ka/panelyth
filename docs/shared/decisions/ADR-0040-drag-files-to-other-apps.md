@@ -29,7 +29,7 @@ ADR-0027 (one new main method in both profiles) and CFR-27 (drag and drop also r
   (`beginOwnDrag`, `ownDrag`, `endOwnDrag`). The marker holds the panel side in the commander and the selection
   descriptor in the viewer. It answers only while files are over the view. It ends at the drop, when the pointer
   moves with no button held, when the pointer is pressed again, or when the window loses focus. Ending early is safe,
-  because a drop it misses does nothing. Files dragged in from other apps are not taken; that is a separate decision.
+  because a drop it misses is taken as files from another app, the same files (ADR-0049).
 - **Copy or move.** Electron's drag offers a copy, so a drop target in the app always answers `copy`. The commander
   still moves on Shift, which it reads at the drop. Other apps copy; what they do with the files is up to them.
 - **What drags out:**
@@ -49,4 +49,4 @@ ADR-0027 (one new main method in both profiles) and CFR-27 (drag and drop also r
 - Component tests simulate the OS's drag as a drop whose types are `["Files"]`. The e2e spec checks that a row's
   drag hands main the marked files' paths (`PANELYTH_TEST_SHELL=record` logs a `drag` action instead of starting
   one).
-- Taking files dropped from other apps (copy into the folder under the pointer) remains open.
+- Taking files dropped from other apps is ADR-0049.

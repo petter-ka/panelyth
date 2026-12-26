@@ -1,6 +1,7 @@
+import { flashDrop, leaveDrop, showDropOver } from "@panelyth/renderer-core"
 import type { ContentItem } from "@panelyth/contracts"
 import { Spinner } from "@panelyth/ui"
-import { memo, useState } from "react"
+import { memo } from "react"
 import { bridge } from "../../bridge"
 import { openFolderEntry, useFolderStore } from "../../features/folder/folderStore"
 import { labelColor, labelName } from "../../features/labels/labels"
@@ -12,8 +13,8 @@ import { usePageItem } from "../../features/tiles/pageStore"
 import {
   askDropTransfer,
   beginSelectionDrag,
-  canAcceptSelectionDrop,
-  takeSelectionDrop,
+  canAcceptDrop,
+  takeDrop,
 } from "../../features/jobs/jobsStore"
 import {
   focusAndSelect,
@@ -95,7 +96,6 @@ interface TileProps {
  */
 export const Tile = memo(function Tile({ index, size }: TileProps) {
   const item = usePageItem(index)
-  const [dragOver, setDragOver] = useState(false)
   const focused = useSelectionStore((s) => s.focusIndex === index)
   const selected = useSelectionStore((s) => item !== undefined && isSelected(s, index, item.id))
   // Settings can hide file names; the line stays, so the grid's geometry never changes.
@@ -110,7 +110,7 @@ export const Tile = memo(function Tile({ index, size }: TileProps) {
   const isFolderDropTarget = item?.kind === "dir"
   const nameSize = size === "small" ? "h-[1.125rem] text-[0.75rem]" : "h-[1.25rem] text-[0.8125rem]"
 
-  const visual = { selected, focused, dragOver }
+  const visual = { selected, focused }
   // Not clipped once the item is there: a selected frame's shadow reaches past the slot.
   const thumbBoxClass = item
     ? "relative flex items-center justify-center rounded-[3px]"
@@ -129,7 +129,7 @@ export const Tile = memo(function Tile({ index, size }: TileProps) {
       data-index={index}
       data-kind={item?.kind ?? "loading"}
       data-tooltip-content={item ? tooltip(item) : undefined}
-      className="flex shrink-0 flex-col [contain:layout_paint]"
+      className="drop-target flex shrink-0 flex-col rounded-[3px] [contain:layout_paint]"
       style={{ width: m.tile }}
       onMouseDown={(e) => {
         if (!item) return
@@ -160,22 +160,19 @@ export const Tile = memo(function Tile({ index, size }: TileProps) {
         focusAndSelect(index, item.id)
       }}
       onDragOver={(e) => {
-        if (!isFolderDropTarget || !canAcceptSelectionDrop(e.dataTransfer)) return
+        if (!isFolderDropTarget || !canAcceptDrop(e.dataTransfer)) return
         e.preventDefault()
         e.dataTransfer.dropEffect = "copy"
-        setDragOver(true)
+        showDropOver(e.currentTarget)
       }}
-      onDragLeave={(e) => {
-        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
-        setDragOver(false)
-      }}
+      onDragLeave={leaveDrop}
       onDrop={(e) => {
         if (!isFolderDropTarget || !item || item.kind !== "dir") return
-        const payload = takeSelectionDrop(e.dataTransfer)
+        const payload = takeDrop(e.dataTransfer)
         if (!payload) return
         e.preventDefault()
         e.stopPropagation()
-        setDragOver(false)
+        flashDrop(e.currentTarget)
         void bridge
           .properties(item.id)
           .then((properties) => askDropTransfer(payload, properties.path, item.name))

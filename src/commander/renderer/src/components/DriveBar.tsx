@@ -236,7 +236,7 @@ export function DriveBar({ side }: { side: Side }) {
                 data-not-ready={v.notReady || undefined}
                 onClick={() => void openDrive(side, v.path)}
                 {...dropTarget(side, () => (v.notReady ? null : { path: v.path, dirId: null }))}
-                className={`glass-press h-5 min-w-6 shrink-0 rounded px-1.5 font-medium whitespace-nowrap ${pressed ? "bg-raised text-text ring-1 ring-accent/60 ring-inset" : "text-muted hover:bg-raised hover:text-text"} ${v.notReady ? "opacity-50" : ""}`}
+                className={`glass-press drop-target h-5 min-w-6 shrink-0 rounded px-1.5 font-medium whitespace-nowrap ${pressed ? "bg-raised text-text ring-1 ring-accent/60 ring-inset" : "text-muted hover:bg-raised hover:text-text"} ${v.notReady ? "opacity-50" : ""}`}
               >
                 {opening === v.path && (
                   <Spinner size={10} className="mr-1 inline-block align-[-1px]" />

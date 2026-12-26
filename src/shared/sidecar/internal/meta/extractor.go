@@ -205,6 +205,9 @@ func (x *Extractor) one(ctx context.Context, src index.MetaSource) (index.Dimens
 			err = video.ErrNoVideo
 		}
 	} else {
+		if x.images.For(src.Ext) == nil {
+			return d, false // needs ffmpeg, which is missing: like a video
+		}
 		var p imaging.Probe
 		p, err = x.images.ProbeFile(src.Path, src.Ext)
 		d.Width, d.Height = p.DisplaySize()

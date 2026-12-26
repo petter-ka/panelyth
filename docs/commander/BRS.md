@@ -217,6 +217,7 @@ an explicit command.
 
 - Drag and drop between the panels, onto tabs and onto drive buttons.
 - Files of this computer drag out to other apps too (a chat, a mail draft, the desktop; ADR-0040).
+- Files dragged in from other apps land on the same targets, with the same dialog (ADR-0049).
 - Ctrl+C / Ctrl+X / Ctrl+V use the platform's internal file clipboard (ADR-0021) across panels, tabs and the two
   apps: copy in the viewer, paste in the commander (ADR-0031). Copy names
   and full paths as text. OS file-clipboard interop is out of scope until it is portable.

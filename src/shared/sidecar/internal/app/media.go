@@ -20,14 +20,17 @@ import (
 // mimeByExt covers the indexed media extensions (internal/media).
 var mimeByExt = map[string]string{
 	"jpg": "image/jpeg", "jpeg": "image/jpeg", "jpe": "image/jpeg", "jfif": "image/jpeg",
-	"png": "image/png", "gif": "image/gif", "webp": "image/webp", "bmp": "image/bmp",
+	"png": "image/png", "apng": "image/apng", "gif": "image/gif", "webp": "image/webp", "bmp": "image/bmp",
 	"tif": "image/tiff", "tiff": "image/tiff",
 	"mp4": "video/mp4", "m4v": "video/mp4", "webm": "video/webm", "mov": "video/quicktime", "mkv": "video/x-matroska",
+	"avi": "video/x-msvideo", "wmv": "video/x-ms-wmv", "3gp": "video/3gpp", "ogv": "video/ogg", "qt": "video/quicktime", "f4v": "video/mp4",
+	"mpo": "image/jpeg", "avif": "image/avif", "svg": "image/svg+xml", "ico": "image/x-icon", "heic": "image/heic", "heif": "image/heif", "jxl": "image/jxl",
 }
 
 // browserImage lists formats Chromium displays natively; others (TIFF) are
 // shown through the viewer-fit preview only.
-var browserImage = map[string]bool{"jpg": true, "jpeg": true, "jpe": true, "jfif": true, "png": true, "gif": true, "webp": true, "bmp": true}
+var browserImage = map[string]bool{"jpg": true, "jpeg": true, "jpe": true, "jfif": true, "png": true, "gif": true, "webp": true, "bmp": true,
+	"avif": true, "svg": true, "ico": true, "mpo": true, "apng": true}
 
 // MaxOriginalPixels caps originals handed to Chromium (ARCHITECTURE-ANALYSIS
 // M9); larger images are viewed through viewer-fit.
@@ -57,6 +60,12 @@ type (
 		DurationMs int64  `json:"durationMs"`
 		VideoCodec string `json:"videoCodec"`
 		AudioCodec string `json:"audioCodec"`
+		// Convert turns a video into one Chromium plays: main streams the
+		// command's output. Null for images, and without ffmpeg.
+		Convert *video.Command `json:"convert"`
+		// NeedsConversion is true when the file itself surely can't play;
+		// otherwise Convert is for when Chromium turns the file down.
+		NeedsConversion bool `json:"needsConversion"`
 	}
 )
 
@@ -155,14 +164,19 @@ func (s *indexService) mediaResolve(ctx context.Context, reg *imaging.Registry, 
 		if probe, perr := reg.ProbeFile(src.Path, src.Ext); perr == nil {
 			res.Width, res.Height = probe.DisplaySize()
 			res.Original = browserImage[src.Ext] && probe.Pixels() <= MaxOriginalPixels
+		} else if errors.Is(perr, imaging.ErrUnsupported) {
+			return res, rpc.NewError(rpc.CodeUnsupportedMedia, "this image format can't be shown")
 		} else if !errors.Is(perr, imaging.ErrTooLarge) {
 			return res, rpc.NewError(rpc.CodeCorruptMedia, "image cannot be read")
 		}
 		return res, nil
 	}
-	// Videos play through Chromium from the original file; the probe adds
+	// Videos play through Chromium, from the original file or, where it can't
+	// read that, from a conversion made while it plays. The probe adds
 	// size, duration and codec names for the player and its error messages.
 	res.Original = true
+	res.Convert = s.video.PlayCommand(src.Path)
+	res.NeedsConversion = video.NeedsConversion(src.Ext, "")
 	pctx, cancel := context.WithTimeout(ctx, resolveProbeWait)
 	info, err := s.video.Probe(pctx, src.Path, fi.Size(), fi.ModTime().UnixNano())
 	cancel()
@@ -175,5 +189,6 @@ func (s *indexService) mediaResolve(ctx context.Context, reg *imaging.Registry, 
 	}
 	res.Width, res.Height, res.DurationMs = info.Width, info.Height, info.DurationMs
 	res.VideoCodec, res.AudioCodec = info.VideoCodec, info.AudioCodec
+	res.NeedsConversion = video.NeedsConversion(src.Ext, info.VideoCodec)
 	return res, nil
 }

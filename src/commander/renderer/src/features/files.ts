@@ -1,9 +1,11 @@
 import type {
   ArchiveWarning,
   ConflictPolicy,
+  DragTakeResult,
   JobSnapshot,
   SelectionDescriptor,
 } from "@panelyth/contracts"
+import { MAX_DROP_PATHS } from "@panelyth/contracts"
 import { beginOwnDrag, endOwnDrag, isMarked, ownDrag } from "@panelyth/renderer-core"
 import { create } from "zustand"
 import { bridge, PanelythError } from "../bridge"
@@ -77,6 +79,8 @@ export interface CopyDialogState {
   kind: CopyKind
   side: Side
   source: SelectionDescriptor
+  /** Files from another app (ADR-0049): the panel's marks are not what is copied. */
+  dropped: boolean
   /** What is copied: "notes.txt" or "12 files and folders". */
   what: string
   count: number
@@ -265,18 +269,28 @@ export async function openCopy(
     kind = "extract"
   }
   const count = source.ranges.reduce((n, [a, b]) => n + b - a, 0) + source.include.length
+  const what = describe(side, count)
+  await showCopy({ kind, side, source, dropped: false, what, count, move }, dest)
+  // Copying out of an archive: too little space, or a bomb, is said first.
+  if (kind === "extract" && dest.dirId !== null) {
+    const check = await bridge.checkArchive(source, dest.dirId).catch(() => null)
+    const later = get().copy
+    if (check && later?.source === source) set({ copy: { ...later, warnings: check.warnings } })
+  }
+}
+
+/** Opens the copy dialog on its defaults; the size follows from Go. */
+async function showCopy(
+  what: Pick<CopyDialogState, "kind" | "side" | "source" | "dropped" | "what" | "count" | "move">,
+  dest: CopyTarget,
+): Promise<void> {
   set({
     copy: {
-      kind,
-      side,
-      source,
-      what: describe(side, count),
-      count,
+      ...what,
       bytes: null,
       destination: dest.path,
       destinationDirId: dest.dirId,
       remoteDirId: dest.remoteDirId ?? null,
-      move,
       name: null,
       mask: "*.*",
       // Settings → Operations: what the dialog starts with.
@@ -287,16 +301,10 @@ export async function openCopy(
       error: null,
     },
   })
-  const info = await sizeOf(source)
+  const info = await sizeOf(what.source)
   const now = get().copy
-  if (info && now?.source === source)
+  if (info && now?.source === what.source)
     set({ copy: { ...now, count: info.count, bytes: info.bytes } })
-  // Copying out of an archive: too little space, or a bomb, is said first.
-  if (kind === "extract" && dest.dirId !== null) {
-    const check = await bridge.checkArchive(source, dest.dirId).catch(() => null)
-    const later = get().copy
-    if (check && later?.source === source) set({ copy: { ...later, warnings: check.warnings } })
-  }
 }
 
 /** Shift+F5: the cursor entry copied into its own folder under a new name. */
@@ -315,6 +323,7 @@ export function openCopyHere(side: Side): void {
       kind: "copy",
       side,
       source,
+      dropped: false,
       what: item.name,
       count: 1,
       bytes: item.kind === "dir" ? null : item.sizeBytes,
@@ -365,7 +374,7 @@ export async function startCopy(now: boolean): Promise<boolean> {
       })
       if (now) trackJob(job)
       set({ copy: null })
-      if (marksDescriptor(c.side)) markNone(c.side)
+      if (!c.dropped && marksDescriptor(c.side)) markNone(c.side)
       return true
     }
     if (dirId === null) {
@@ -423,7 +432,7 @@ export async function startCopy(now: boolean): Promise<boolean> {
     return false
   }
   set({ copy: null })
-  if (marksDescriptor(c.side)) markNone(c.side)
+  if (!c.dropped && marksDescriptor(c.side)) markNone(c.side)
   return true
 }
 
@@ -820,6 +829,81 @@ export function dropOn(from: Side, target: CopyTarget, shift: boolean): void {
     return
   }
   void openCopy(from, shift ? "move" : "copy", target)
+}
+
+const TOO_MANY_DROPPED = msg("Too many items to drop at once (at most 10,000).")
+const NOTHING_DROPPED = msg("The dropped items can't be read as files.")
+const ALREADY_HERE = msg("The dropped items are already in this folder.")
+
+const isFolderOf = (target: CopyTarget, folder: DragTakeResult["folder"]): boolean =>
+  folder !== null &&
+  target.remoteDirId === undefined &&
+  (target.dirId !== null ? target.dirId === folder.dirId : target.path === folder.path)
+
+/**
+ * Files dropped from another app (ADR-0049): Go makes a selection of them and
+ * the copy dialog takes it, as it takes a panel's (Shift: move; on a
+ * connection: an upload).
+ */
+export async function dropFiles(
+  side: Side,
+  target: CopyTarget,
+  files: readonly File[],
+  shift: boolean,
+): Promise<void> {
+  setActivePanel(side)
+  if (files.length > MAX_DROP_PATHS) {
+    notice(t(TOO_MANY_DROPPED))
+    return
+  }
+  let drop: DragTakeResult
+  try {
+    drop = await bridge.dragTake(files)
+  } catch {
+    notice(t(NOTHING_DROPPED))
+    return
+  }
+  if (isFolderOf(target, drop.folder)) {
+    notice(t(ALREADY_HERE))
+    return
+  }
+  if (drop.missing > 0)
+    notice(
+      t("{count, plural, one {# dropped item} other {# dropped items}} could not be read.", {
+        count: drop.missing,
+      }),
+    )
+  const upload = target.remoteDirId !== undefined
+  // As dropOn: Settings may start a drop at once, but never a transfer to a server.
+  if (!defaults().confirmDrop && !upload && target.dirId !== null) {
+    try {
+      trackJob(
+        await bridge.startJob({
+          kind: shift ? "move" : "copy",
+          source: { selection: drop.selection },
+          destinationDirId: target.dirId,
+          conflict: defaults().copyConflict,
+          ...(defaults().copyVerify && { verify: true }),
+        }),
+      )
+    } catch (error) {
+      notice(errorText(error))
+    }
+    return
+  }
+  const only = files.length === 1 ? files[0]!.name : null
+  await showCopy(
+    {
+      kind: upload ? "upload" : shift ? "move" : "copy",
+      side,
+      source: drop.selection,
+      dropped: true,
+      what: only ?? t("{count, plural, one {# item} other {# items}}", { count: drop.count }),
+      count: drop.count,
+      move: upload && shift,
+    },
+    target,
+  )
 }
 
 /** A tab's folder as a drop target (its path; its id is looked up when the job starts). */

@@ -52,6 +52,9 @@ const (
 	OwnerCommander Owner = "commander"
 	// OwnerSystem is Panelyth System's (ADR-0042): its searches.
 	OwnerSystem Owner = "system"
+	// OwnerDrop holds the files dropped from other apps (ADR-0049) until
+	// their job starts: a drop never closes a folder of the app it lands on.
+	OwnerDrop Owner = "drop"
 	// OwnerMain is every other caller: Electron main's own sessions (the
 	// neighbours of a file opened from the OS) and callers that name no app.
 	OwnerMain Owner = ""
@@ -60,7 +63,7 @@ const (
 // Budgets are the sessions each owner may hold (ADR-0026): the viewer's
 // folder and its recent queries; the commander's 2 panels × visible tabs,
 // find results, branch views and compares.
-var Budgets = map[Owner]int{OwnerViewer: 8, OwnerCommander: 24, OwnerSystem: 4, OwnerMain: 8}
+var Budgets = map[Owner]int{OwnerViewer: 8, OwnerCommander: 24, OwnerSystem: 4, OwnerDrop: 4, OwnerMain: 8}
 
 // ParseOwner maps the app named by main to an owner; anything else is
 // OwnerMain.

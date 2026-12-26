@@ -177,7 +177,9 @@ func (s *Service) Ensure(ctx context.Context, req EnsureRequest) (EnsureResult, 
 		if !ok {
 			continue // removed from the index; the listing will drop it
 		}
-		if src.Kind == media.KindVideo && !s.video.Available() {
+		// Without ffmpeg, videos and the pictures it reads have no preview;
+		// nothing is recorded, so they get one once it is installed.
+		if src.Kind == media.KindVideo && !s.video.Available() || src.Kind == media.KindImage && s.reg.For(src.Ext) == nil {
 			res.Items = append(res.Items, Item{ID: it.ID, Profile: req.Profile, Failed: failUnsupported})
 			continue
 		}

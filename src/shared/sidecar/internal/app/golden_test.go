@@ -810,6 +810,8 @@ func TestGoldenFrames(t *testing.T) {
 		t.Fatal("no picture to open by path")
 	}
 	golden["res-entry.fromPath.json"] = call(231, byID(231, "entry.fromPath", map[string]any{"path": batchPics[0]}))
+	// ADR-0049: files dropped from another app, by the paths the preload read.
+	golden["res-drag.take.json"] = call(232, byID(232, "drag.take", map[string]any{"paths": []string{batchPics[0]}}))
 	// Stage C10.6 (ADR-0046): a text file opened in the editor, a save in one
 	// chunk, the check after it and the session closed.
 	teDir := filepath.Join(t.TempDir(), "textedit")

@@ -42,6 +42,13 @@ import { LoadingIndicator } from "@panelyth/ui"
 /** While playing, the position is saved about this often. */
 const RESUME_SAVE_EVERY_MS = 15_000
 
+/** Converted videos: seeking starts a new conversion, once the slider or a held key rests. */
+const RESTART_DELAY_MS = 200
+/** The last start position is this far before the end, so there is something to show. */
+const RESTART_END_MARGIN_S = 1
+/** Closer to the beginning than this, it starts there: a seek so early can lose the first keyframe. */
+const RESTART_MIN_S = 1
+
 interface VideoPlayerProps {
   entryId: number
   name: string
@@ -80,6 +87,11 @@ const control =
  * the whole file); no media bytes travel over IPC. The poster comes from
  * the Go poster cache (ADR-0018). Render with key={entryId}.
  *
+ * Videos Chromium can't play (AVI, WMV, old codecs) arrive as a conversion
+ * made while they play, known beforehand or once Chromium turned the file down: a live stream without a length or ranges. Its element counts
+ * from where the stream began, so the position is that start plus the
+ * element's time, and seeking loads the stream again from the new position.
+ *
  * Playback state lives here, not in a store: timeupdate fires about four
  * times a second and must only re-render this component.
  */
@@ -113,9 +125,23 @@ export function VideoPlayer({
 
   const info = media?.status === "ready" ? media.media : null
   const url = info?.url ?? null
+  // Chromium turned the file down: from then on its conversion plays.
+  const [fallback, setFallback] = useState(false)
+  const converted = (info?.converted ?? false) || fallback
+  // Refs for callbacks that outlive a render.
+  const convertedRef = useRef(converted)
+  convertedRef.current = converted
+  // Converted videos: where the stream begins (n counts the restarts), and a seek not yet carried out.
+  const [stream, setStream] = useState({ start: 0, play: false, n: 0 })
+  const streamStart = useRef(0)
+  const pendingSeek = useRef<number | null>(null)
+  const restartTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const src = url && converted ? `${url}?t=${stream.start.toFixed(3)}` : url
   const problem: VideoProblem | null =
     media?.status === "failed" ? problemFromCode(media.code) : mediaProblem
   const total = duration ?? (info && info.durationMs > 0 ? info.durationMs / 1000 : 0)
+  const totalRef = useRef(total)
+  totalRef.current = total
   const poster =
     fit?.status === "ready" && fit.decoded ? fit.thumb.url : (placeholder?.url ?? undefined)
 
@@ -127,6 +153,66 @@ export function VideoPlayer({
     v.muted = muted
   }, [volume, muted, url])
 
+  const positionOf = (v: HTMLVideoElement): number =>
+    convertedRef.current
+      ? (pendingSeek.current ?? streamStart.current + v.currentTime)
+      : v.currentTime
+  /** NaN while unknown. */
+  const lengthOf = (v: HTMLVideoElement): number =>
+    convertedRef.current ? totalRef.current || NaN : v.duration
+  const loadStream = (start: number, play: boolean): void => {
+    if (restartTimer.current) clearTimeout(restartTimer.current)
+    restartTimer.current = null
+    pendingSeek.current = null
+    streamStart.current = start
+    setStream((s) => ({ start, play, n: s.n + 1 }))
+    setStalled(startedRef.current)
+  }
+  const streamStartFor = (to: number): number => {
+    const wanted = Math.min(to, totalRef.current - RESTART_END_MARGIN_S)
+    return wanted < RESTART_MIN_S ? 0 : wanted
+  }
+  /**
+   * Loads a converted video again from a position; seeks in quick succession
+   * become one. It goes on playing when it was, or when asked to play.
+   */
+  const restart = (to: number, forcePlay: boolean, delay = 0): void => {
+    const start = streamStartFor(to)
+    pendingSeek.current = start
+    setCurrent(start)
+    if (restartTimer.current) clearTimeout(restartTimer.current)
+    restartTimer.current = setTimeout(
+      () => loadStream(start, forcePlay || videoRef.current?.paused === false),
+      delay,
+    )
+  }
+  /** Chromium can't play this: its conversion goes on from here, or the player says so. */
+  const giveUp = (reason: VideoProblem): void => {
+    const v = videoRef.current
+    if (reason !== "unsupported" || converted || !info?.convertible || !v) {
+      if (v && !v.error) v.pause()
+      setMediaProblem(reason)
+      return
+    }
+    const start = streamStartFor(v.currentTime)
+    setFallback(true)
+    setCurrent(start)
+    loadStream(start, !v.paused)
+  }
+  useEffect(
+    () => () => {
+      if (restartTimer.current) clearTimeout(restartTimer.current)
+    },
+    [],
+  )
+  useLayoutEffect(() => {
+    const v = videoRef.current
+    if (!v || stream.n === 0) return
+    // The same position twice leaves src unchanged; load() starts it over either way.
+    v.load()
+    if (stream.play) void v.play().catch(() => undefined)
+  }, [stream])
+
   // Long videos continue where they stopped (resume.ts): the saved position
   // is read once, and applied when both it and the video's metadata are in.
   const resumePoint = useRef<ResumePoint | undefined>(undefined)
@@ -137,11 +223,18 @@ export function VideoPlayer({
   startedRef.current = started
   const applyResume = (): void => {
     const v = videoRef.current
-    if (!v || resumeApplied.current || !resumeRead.current || !Number.isFinite(v.duration)) return
-    if (v.readyState < 1) return // no metadata yet
+    if (!v || resumeApplied.current || !resumeRead.current) return
+    const length = lengthOf(v)
+    if (!Number.isFinite(length)) return
+    const live = convertedRef.current
+    if (!live && v.readyState < 1) return // no metadata yet
     resumeApplied.current = true
-    const at = usablePoint(resumePoint.current, v.duration)
+    const at = usablePoint(resumePoint.current, length)
     if (at === null) return
+    if (live) {
+      restart(at, false)
+      return
+    }
     v.currentTime = at
     setCurrent(at)
   }
@@ -158,13 +251,18 @@ export function VideoPlayer({
     }
     // applyResume only reads refs; it runs again from the metadata event.
   }, [entryId])
+  // A conversion need not run from the start first: its length is known without it.
+  useEffect(() => {
+    if (url && converted) applyResume()
+  }, [url, converted])
   // Saves where the video is: on pause and end, every few seconds while it
   // plays, and when it goes away. Only a video that was started is saved.
   const saveResume = (v: HTMLVideoElement): void => {
     // Not before the saved position was applied: a start from 0:00 must not erase it.
     if (!startedRef.current || !resumeApplied.current) return
     lastSaved.current = Date.now()
-    recordResume(entryId, v.ended ? v.duration : v.currentTime, v.duration)
+    const length = lengthOf(v)
+    recordResume(entryId, v.ended ? length : positionOf(v), length)
   }
   useEffect(() => {
     const v = videoRef.current
@@ -246,12 +344,18 @@ export function VideoPlayer({
   const toggle = (): void => {
     const v = videoRef.current
     if (!v || problem) return
-    if (v.paused || v.ended) void v.play().catch(() => undefined)
+    // A converted stream can't go back by itself.
+    if (v.ended && converted) restart(0, true)
+    else if (v.paused || v.ended) void v.play().catch(() => undefined)
     else v.pause()
   }
   const seek = (to: number): void => {
     const v = videoRef.current
     if (!v || !Number.isFinite(to)) return
+    if (converted) {
+      if (total > 0) restart(to, false, RESTART_DELAY_MS)
+      return
+    }
     const t = Math.min(Math.max(0, to), total || v.duration || 0)
     v.currentTime = t
     setCurrent(t)
@@ -341,13 +445,15 @@ export function VideoPlayer({
         {url && !problem && (
           <video
             ref={videoRef}
-            src={url}
-            poster={poster}
-            preload="metadata"
+            src={src ?? undefined}
+            // Seeking a converted video loads it again: no poster in between.
+            poster={converted && started ? undefined : poster}
+            // A conversion starts with playback, not when the video is only selected.
+            preload={converted && !started ? "none" : "metadata"}
             playsInline
             className="absolute inset-0 size-full object-contain"
             data-testid="video-element"
-            loop={loop}
+            loop={loop && !converted}
             onClick={toggle}
             onPlay={() => {
               if (lastSaved.current === 0) lastSaved.current = Date.now()
@@ -360,19 +466,28 @@ export function VideoPlayer({
               void flushResume()
             }}
             onEnded={(e) => {
+              if (converted && loop) {
+                restart(0, true)
+                return
+              }
               setPlaying(false)
               saveResume(e.currentTarget)
               void flushResume()
             }}
             onTimeUpdate={(e) => {
-              setCurrent(e.currentTarget.currentTime)
+              setCurrent(positionOf(e.currentTarget))
               if (Date.now() - lastSaved.current > RESUME_SAVE_EVERY_MS) saveResume(e.currentTarget)
             }}
             onDurationChange={(e) => {
+              // A live stream's own duration only says how much of it arrived.
+              if (converted) return
               const d = e.currentTarget.duration
               if (Number.isFinite(d)) setDuration(d)
             }}
-            onLoadedData={() => setFrame(true)}
+            onLoadedData={() => {
+              setFrame(true)
+              setStalled(false)
+            }}
             onWaiting={() => setStalled(true)}
             onPlaying={() => {
               setFrame(true)
@@ -384,11 +499,17 @@ export function VideoPlayer({
               // Chromium plays the audio of a file whose video codec it can't
               // decode: the element reports no picture although ffprobe saw one.
               if (e.currentTarget.videoWidth === 0 && info && info.width > 0) {
-                e.currentTarget.pause()
-                setMediaProblem("unsupported")
+                giveUp("unsupported")
               }
             }}
-            onError={(e) => setMediaProblem(problemFromMediaError(e.currentTarget.error?.code))}
+            onError={(e) => {
+              // Nothing to convert from that position (a wrong duration): back to the start.
+              if (converted && streamStart.current > 0) {
+                restart(0, false)
+                return
+              }
+              giveUp(problemFromMediaError(e.currentTarget.error?.code))
+            }}
           />
         )}
         {(!url || problem) && (

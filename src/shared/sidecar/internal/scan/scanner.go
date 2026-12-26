@@ -277,7 +277,7 @@ func listDir(ctx context.Context, j job, chunk int, out chan<- msg, skipped, err
 				kind, ext = media.KindLink, media.Ext(name)
 			case !isDir:
 				var ok bool
-				if kind, ext, ok = media.Classify(name); !ok {
+				if kind, ext, ok = media.ClassifyFile(name, info.Size()); !ok {
 					kind = media.KindFile
 				}
 			}

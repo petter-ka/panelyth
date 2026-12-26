@@ -1,6 +1,7 @@
 import type {
   FileOpenResult,
   FileResolveResult,
+  MediaConvertCommand,
   MediaOpenResult,
   MediaResolveResult,
 } from "@panelyth/contracts"
@@ -9,6 +10,7 @@ import { randomBytes } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { stat } from "node:fs/promises"
 import { Readable } from "node:stream"
+import { Conversions } from "./convertedMedia"
 
 export const MEDIA_SCHEME = "panelyth-media"
 
@@ -20,6 +22,8 @@ interface MediaTarget {
    * reads byte windows). Absent: element loads only (<img>, <video>).
    */
   fetchOrigin?: string
+  /** Videos: with ?t= in the URL, the output of this command is served instead of the file. */
+  convert?: MediaConvertCommand
 }
 
 /**
@@ -54,11 +58,18 @@ export class MediaTokens {
   }
 }
 
-const URL_PATTERN = /^panelyth-media:\/\/m\/([0-9a-f]{32})$/
+// ?t=<seconds>: the video converted, from that position on.
+const URL_PATTERN = /^panelyth-media:\/\/m\/([0-9a-f]{32})(?:\?t=(\d{1,7}(?:\.\d{1,3})?))?$/
 
 /** Extracts the token from a panelyth-media URL, or null for anything else. */
 export function parseMediaUrl(url: string): string | null {
   return URL_PATTERN.exec(url)?.[1] ?? null
+}
+
+/** Where the conversion a URL asks for starts, in seconds; null when it asks for the file. */
+export function parseMediaStart(url: string): number | null {
+  const start = URL_PATTERN.exec(url)?.[2]
+  return start === undefined ? null : Number(start)
 }
 
 export interface ByteRange {
@@ -100,7 +111,13 @@ export function mintMediaUrl(tokens: MediaTokens, target: MediaTarget): string {
  */
 export function toMediaOpenResult(r: MediaResolveResult, tokens: MediaTokens): MediaOpenResult {
   return {
-    url: r.original ? mintMediaUrl(tokens, { path: r.path, mime: r.mime }) : null,
+    url: r.original
+      ? mintMediaUrl(tokens, {
+          path: r.path,
+          mime: r.mime,
+          ...(r.convert && { convert: r.convert }),
+        })
+      : null,
     kind: r.kind,
     mime: r.mime,
     width: r.width,
@@ -108,6 +125,8 @@ export function toMediaOpenResult(r: MediaResolveResult, tokens: MediaTokens): M
     durationMs: r.durationMs,
     videoCodec: r.videoCodec,
     audioCodec: r.audioCodec,
+    convertible: r.convert !== null,
+    converted: r.convert !== null && r.needsConversion,
   }
 }
 
@@ -152,6 +171,7 @@ export function corsHeaders(
  * frames another (Stage 12), so a burst of frames never evicts an original.
  */
 export function handleMediaProtocol(...stores: MediaTokens[]): void {
+  const conversions = new Conversions()
   protocol.handle(MEDIA_SCHEME, async (request) => {
     const token = parseMediaUrl(request.url)
     let target: MediaTarget | undefined
@@ -180,6 +200,22 @@ export function handleMediaProtocol(...stores: MediaTokens[]): void {
       size = (await stat(target.path)).size
     } catch {
       return new Response(null, { status: 404 })
+    }
+    const convertFrom = parseMediaStart(request.url)
+    if (token && convertFrom !== null) {
+      if (!target.convert) return new Response(null, { status: 404 })
+      // No length and no ranges: Chromium plays it as a live stream.
+      return new Response(
+        request.method === "HEAD" ? null : conversions.open(token, target.convert, convertFrom),
+        {
+          headers: {
+            ...cors,
+            "Content-Type": "video/webm",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        },
+      )
     }
     const range = parseRange(request.headers.get("Range"), size)
     if (range === "invalid") {

@@ -1,6 +1,8 @@
-import { useEffect } from "react"
+import { flashDrop, foreignFiles, leaveDrop, showDropOver } from "@panelyth/renderer-core"
+import { useEffect, type DragEvent } from "react"
 import { notify } from "../features/clipboard/clipboard"
 import { isScanning, openFolderDialog, useFolderStore } from "../features/folder/folderStore"
+import { askDropTransfer, takeDrop } from "../features/jobs/jobsStore"
 import { useStartupStore } from "../features/settings/startupFolder"
 import { useSidecarStore } from "../features/system/sidecarStore"
 import { EmptyState } from "./EmptyState"
@@ -82,6 +84,35 @@ function Body() {
   )
 }
 
+/**
+ * Files from another app (ADR-0049) dropped anywhere but on a folder tile go
+ * into the open folder. This view's own tiles are in that folder already.
+ */
+const folderDrop = {
+  onDragOver(e: DragEvent<HTMLElement>): void {
+    // A folder tile under the pointer has taken it.
+    if (e.defaultPrevented) return
+    if (!foreignFiles(e.dataTransfer) || !useFolderStore.getState().folder) {
+      showDropOver(null)
+      return
+    }
+    e.preventDefault()
+    e.dataTransfer.dropEffect = "copy"
+    showDropOver(e.currentTarget)
+  },
+  onDragLeave: leaveDrop,
+  onDrop(e: DragEvent<HTMLElement>): void {
+    showDropOver(null)
+    const folder = useFolderStore.getState().folder
+    if (!folder || !foreignFiles(e.dataTransfer)) return
+    const payload = takeDrop(e.dataTransfer)
+    if (!payload) return
+    e.preventDefault()
+    flashDrop(e.currentTarget)
+    askDropTransfer(payload, folder.path, folder.name)
+  },
+}
+
 export function ContentPane() {
   useOpenErrorNotice()
   return (
@@ -93,7 +124,11 @@ export function ContentPane() {
       <FolderToolbar />
       <FolderSummary />
       {/* Canvas: the neutral field media is shown on. */}
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
+      <div
+        className="drop-target drop-area min-h-0 flex-1 overflow-hidden bg-canvas"
+        data-testid="content-drop"
+        {...folderDrop}
+      >
         <Body />
         <BatchBar />
         <JobsPanel />

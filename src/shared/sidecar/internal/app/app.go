@@ -16,6 +16,7 @@ import (
 	"panelyth/sidecar/internal/archive"
 	"panelyth/sidecar/internal/fsx"
 	"panelyth/sidecar/internal/git"
+	"panelyth/sidecar/internal/imaging"
 	"panelyth/sidecar/internal/library"
 	"panelyth/sidecar/internal/platform"
 	"panelyth/sidecar/internal/rpc"
@@ -60,6 +61,8 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	// Video posters and probing (ADR-0018); absent tools degrade gracefully.
 	tools := video.Locate(cfg.Getenv)
+	// It also reads the pictures Go has no decoder for (ADR-0006).
+	imaging.SetExternal(tools.Stills())
 	// Benchmarks only (dev mode): a network drive whose space read hangs,
 	// "path=ms" (Stage C03 drive-menu benchmark).
 	if cfg.Getenv("PANELYTH_DEV_METHODS") == "1" {

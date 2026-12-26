@@ -8,6 +8,7 @@ import {
   MAX_JPEG_QUALITY,
   MIN_JPEG_QUALITY,
   SAVE_FORMATS,
+  type EditSourceFormat,
   type MetadataPolicy,
   type SaveFormat,
   type SaveTarget,
@@ -50,6 +51,11 @@ export function targetLabel(target: SaveTarget): string {
 
 function formatName(format: SaveFormat): string {
   return format === "jpeg" ? "JPEG" : format.toUpperCase()
+}
+
+/** Formats the editor reads and cannot write (WebP, HEIC, RAW, …). */
+function readOnlyFormat(format: EditSourceFormat): boolean {
+  return format === "webp" || format === "other"
 }
 
 /** What a format cannot carry, said before saving. */
@@ -110,9 +116,9 @@ function SaveOptionsDialog({ open, onClose }: { open: boolean; onClose(): void }
           />
         )}
         {note && <p className="text-2xs text-muted">{note}</p>}
-        {session.format === "webp" && (
+        {readOnlyFormat(session.format) && (
           <p className="text-2xs text-muted">
-            {t("WebP can't be written, so this picture is saved as PNG or JPEG.")}
+            {t("This format can't be written, so this picture is saved as PNG or JPEG.")}
           </p>
         )}
         <Select<MetadataPolicy>
@@ -245,8 +251,8 @@ export function SaveControls() {
             <DropdownItem disabled={!canReplace} onSelect={() => afterMenu(() => start("replace"))}>
               {canReplace
                 ? `${targetLabel("replace")}…`
-                : session?.format === "webp"
-                  ? t("Replace original (WebP can't be written)")
+                : session && readOnlyFormat(session.format)
+                  ? t("Replace original (this format can't be written)")
                   : t("Replace original (this drive has no trash)")}
             </DropdownItem>
             <DropdownSeparator />

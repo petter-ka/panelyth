@@ -37,7 +37,7 @@ const freehand: ReadonlySet<string> = new Set(FREEHAND_OPS)
 export const isBatchOp = (kind: string): boolean =>
   (EDIT_OPS as readonly string[]).includes(kind) && !freehand.has(kind)
 
-/** "keep": each picture's own format (one that can't be written, WebP, becomes PNG). */
+/** "keep": each picture's own format (one that can't be written, such as WebP, becomes PNG). */
 export const BATCH_FORMATS = ["keep", ...SAVE_FORMATS] as const
 export type BatchFormat = "keep" | SaveFormat
 

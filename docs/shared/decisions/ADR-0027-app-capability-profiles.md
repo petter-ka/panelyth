@@ -36,6 +36,9 @@ Amended 2026-10-15 (ADR-0040): both profiles get `drag.start { selection }`. Mai
 through Go and starts the OS's drag of those files from the calling web contents; no path comes from or goes to
 the renderer.
 
+Amended 2026-12-02 (ADR-0049): both profiles get `drag.take`, for files dropped from other apps. The preload reads the
+paths from the dropped `File` objects, which a page cannot make up; the page gets a selection descriptor.
+
 Amended 2026-10-12 (Stage 15, ADR-0035): `edit.eyes` (red pupils found in the picture of an edit session) joins the
 viewer's profile; the commander's has none of the editor's methods.
 

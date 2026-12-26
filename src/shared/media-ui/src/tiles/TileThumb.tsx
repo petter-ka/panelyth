@@ -15,22 +15,19 @@ import { useThumb, type ThumbStore } from "./thumbStore"
 export interface TileVisualState {
   selected: boolean
   focused: boolean
-  dragOver: boolean
 }
 
-export function tileFrameClass({ selected, focused, dragOver }: TileVisualState): string {
+export function tileFrameClass({ selected, focused }: TileVisualState): string {
   return [
     // Selected: a thick border with a glow and shadow (@panelyth/ui styles.css).
-    selected ? "tile-selected" : dragOver ? "outline-2 -outline-offset-2 outline-accent" : "",
+    selected ? "tile-selected" : "",
     focused && !selected ? "outline-1 -outline-offset-1 outline-dashed outline-accent/70" : "",
   ].join(" ")
 }
 
 function fallbackFrameClass(visual: TileVisualState): string {
-  const surface = visual.dragOver ? "bg-accent/20" : "bg-skeleton/60"
   return [
-    "relative flex size-full items-center justify-center overflow-hidden rounded-[3px] text-muted",
-    surface,
+    "relative flex size-full items-center justify-center overflow-hidden rounded-[3px] bg-skeleton/60 text-muted",
     tileFrameClass(visual),
   ].join(" ")
 }

@@ -190,6 +190,67 @@ describe("dragging tiles", () => {
   })
 })
 
+describe("files from other apps (ADR-0049)", () => {
+  const foreign = (...names: string[]) => ({
+    types: ["Files"],
+    files: names.map((n) => new File(["x"], n)),
+    getData: () => "",
+    dropEffect: "",
+  })
+  const drop = async (target: Element, dataTransfer: object) => {
+    await act(async () => {
+      fireEvent.dragOver(target, { dataTransfer })
+    })
+    const over = screen.getByTestId("content-drop").hasAttribute("data-drop-over")
+    await act(async () => {
+      fireEvent.drop(target, { dataTransfer })
+    })
+    return over
+  }
+
+  it("dropped on the tiles go into the open folder, after the copy-or-move question", async () => {
+    const bridge = await setup()
+    const data = foreign("a.jpg", "b.jpg")
+    expect(await drop(tile("IMG_2.jpg"), data)).toBe(true)
+    expect(data.dropEffect).toBe("copy")
+    expect(bridge.api.drag.take).toHaveBeenCalledWith(data.files)
+    const dialog = await screen.findByRole("dialog", { name: "Copy or move items?" })
+    expect(screen.getByTestId("content-drop")).not.toHaveAttribute("data-drop-over")
+    await userEvent.click(within(dialog).getByRole("button", { name: "Copy" }))
+    await waitFor(() => expect(bridge.api.jobs.start).toHaveBeenCalledTimes(1))
+    expect(bridge.api.jobs.start.mock.calls[0]![0]).toMatchObject({
+      kind: "copy",
+      destination: "/photos/Trip",
+      source: { selection: { queryId: 900, ranges: [[0, 2]] } },
+    })
+  })
+
+  it("dropped on a folder tile go into that folder, asked once", async () => {
+    const bridge = await setup()
+    expect(await drop(tile("folder 1"), foreign("a.jpg"))).toBe(false)
+    expect(await screen.findByRole("dialog", { name: "Copy or move items?" })).toBeInTheDocument()
+    expect(bridge.api.drag.take).toHaveBeenCalledTimes(1)
+  })
+
+  it("already in the open folder: says so and asks nothing", async () => {
+    const bridge = await setup()
+    bridge.api.drag.take.mockResolvedValueOnce({
+      ok: true,
+      r: {
+        selection: { queryId: 900, version: 1, ranges: [[0, 1]], include: [], exclude: [] },
+        count: 1,
+        missing: 0,
+        folder: { dirId: 1, path: "/photos/Trip" },
+      },
+    })
+    await drop(tile("IMG_2.jpg"), foreign("IMG_1.jpg"))
+    expect(
+      await screen.findByText("The dropped items are already in this folder."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+})
+
 describe("progress panel", () => {
   it("follows job.progress, cancels and shows failed items", async () => {
     const bridge = await setup()

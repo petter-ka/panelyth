@@ -17,6 +17,7 @@ import {
   type SavedConnection,
   type SelectionDescriptor,
 } from "@panelyth/contracts"
+import { droppedPaths } from "./droppedPaths"
 
 /** Only the descriptor's known fields cross the bridge. */
 const copySelection = (s: SelectionDescriptor): SelectionDescriptor => ({
@@ -575,6 +576,7 @@ const api: CommanderApi = {
   },
   drag: {
     start: (selection) => invoke("drag.start", { selection: copySelection(selection) }),
+    take: (files) => invoke("drag.take", { paths: droppedPaths(files) }),
   },
   places: {
     list: () => invoke("places.list", {}),

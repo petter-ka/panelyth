@@ -3,10 +3,12 @@
   "ok": true,
   "r": {
     "audioCodec": "",
+    "convert": null,
     "durationMs": 0,
     "height": 48,
     "kind": "image",
     "mime": "image/jpeg",
+    "needsConversion": false,
     "original": true,
     "path": "/fixtures/golden",
     "sizeBytes": 1013,

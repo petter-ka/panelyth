@@ -58,6 +58,8 @@ const videoInfo = (id: number, over: Record<string, unknown> = {}) => ({
     durationMs: 42_000,
     videoCodec: "h264",
     audioCodec: "aac",
+    convertible: false,
+    converted: false,
     ...over,
   },
 })
@@ -84,6 +86,8 @@ async function setup(items = mixedItems()) {
         durationMs: 0,
         videoCodec: "",
         audioCodec: "",
+        convertible: false,
+        converted: false,
       },
     } as never
   })
@@ -280,6 +284,78 @@ describe("video player", () => {
     expect(screen.getByTestId("video-time")).toHaveTextContent("0:12 / 0:42")
     fireEvent.keyDown(player(), { key: " " })
     expect(play).toHaveBeenCalled()
+  })
+
+  it("plays a converted video (AVI, WMV) as a stream that starts again where the user seeks", async () => {
+    const bridge = await setup()
+    bridge.api.media.open.mockImplementation(
+      async (id: number) =>
+        videoInfo(id, {
+          videoCodec: "mpeg4",
+          mime: "video/x-msvideo",
+          convertible: true,
+          converted: true,
+        }) as never,
+    )
+    await select(4)
+    await waitFor(() => expect(player()).toHaveAttribute("data-state", "ready"))
+    // Selecting it converts nothing; the length is the file's.
+    expect(videoEl()).toHaveAttribute("preload", "none")
+    expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=0.000`)
+    expect(screen.getByTestId("video-time")).toHaveTextContent("0:00 / 0:42")
+    fireEvent.click(within(player()).getByRole("button", { name: "Play" }))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // A dragged slider is one restart, at the last position.
+    const slider = screen.getByTestId("video-seek")
+    for (const value of ["10", "20", "30"]) fireEvent.change(slider, { target: { value } })
+    expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=0.000`)
+    expect(screen.getByTestId("video-time")).toHaveTextContent("0:30 / 0:42")
+    // The old stream still reports its own time meanwhile.
+    fireEvent.timeUpdate(videoEl())
+    expect(screen.getByTestId("video-time")).toHaveTextContent("0:30 / 0:42")
+    await waitFor(() => expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=30.000`))
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(play).toHaveBeenCalledTimes(2) // it was playing, so it goes on
+
+    // The element counts from where the stream began.
+    videoEl().currentTime = 4
+    fireEvent.timeUpdate(videoEl())
+    expect(screen.getByTestId("video-time")).toHaveTextContent("0:34 / 0:42")
+    // The end still has something to show.
+    fireEvent.keyDown(player(), { key: "End" })
+    await waitFor(() => expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=41.000`))
+
+    // Repeat starts the stream over; the element cannot go back in one.
+    act(() => useVideoPrefs.setState({ loop: true }))
+    expect(videoEl().loop).toBe(false)
+    fireEvent.ended(videoEl())
+    await waitFor(() => expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=0.000`))
+    expect(play).toHaveBeenCalledTimes(4)
+    act(() => useVideoPrefs.setState({ loop: false }))
+  })
+
+  it("falls back to the conversion when Chromium turns the file down, and says so when that fails too", async () => {
+    const bridge = await setup()
+    bridge.api.media.open.mockImplementation(
+      async (id: number) => videoInfo(id, { convertible: true }) as never,
+    )
+    await select(4)
+    await waitFor(() => expect(player()).toHaveAttribute("data-state", "ready"))
+    expect(videoEl()).toHaveAttribute("src", tokenUrl(5)) // the file first
+    fireEvent.click(within(player()).getByRole("button", { name: "Play" }))
+    videoEl().currentTime = 12
+    fireEvent.error(videoEl())
+    // It goes on from where it was, playing.
+    expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=12.000`)
+    expect(player()).not.toHaveAttribute("data-problem")
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId("video-time")).toHaveTextContent("0:12 / 0:42")
+    // No conversion from there: once more from the start, then the message.
+    fireEvent.error(videoEl())
+    await waitFor(() => expect(videoEl()).toHaveAttribute("src", `${tokenUrl(5)}?t=0.000`))
+    fireEvent.error(videoEl())
+    expect(player()).toHaveAttribute("data-problem", "unsupported")
   })
 
   it("keeps volume and mute from one video to the next", async () => {

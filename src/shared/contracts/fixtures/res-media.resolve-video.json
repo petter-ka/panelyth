@@ -3,10 +3,12 @@
   "ok": true,
   "r": {
     "audioCodec": "",
+    "convert": null,
     "durationMs": 0,
     "height": 0,
     "kind": "video",
     "mime": "video/mp4",
+    "needsConversion": false,
     "original": true,
     "path": "/fixtures/golden",
     "sizeBytes": 16,

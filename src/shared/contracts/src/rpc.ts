@@ -528,6 +528,14 @@ export interface MediaOpenParams {
   entryId: number
 }
 
+/** A program main runs without a shell. */
+export interface MediaConvertCommand {
+  program: string
+  args: string[]
+  /** This and a number of seconds go before args to start further on; left out for the beginning. */
+  seekOption: string
+}
+
 /** Sidecar → main only: the renderer never receives file paths. */
 export interface MediaResolveResult {
   path: string
@@ -543,6 +551,10 @@ export interface MediaResolveResult {
   durationMs: number
   videoCodec: string
   audioCodec: string
+  /** Videos: its output is one Chromium plays, streamed by main. Null for images and without ffmpeg. */
+  convert: MediaConvertCommand | null
+  /** The file itself surely can't play (AVI, WMV, or a codec Chromium lacks). */
+  needsConversion: boolean
 }
 
 export interface MediaOpenResult {
@@ -556,6 +568,14 @@ export interface MediaOpenResult {
   durationMs: number
   videoCodec: string
   audioCodec: string
+  /**
+   * `url?t=<seconds>` streams a conversion made while it plays, from that
+   * position: a live stream without a length or byte ranges. For when
+   * Chromium turns down the file at `url`.
+   */
+  convertible: boolean
+  /** Only the conversion can play (AVI, WMV, or a codec Chromium lacks); implies convertible. */
+  converted: boolean
 }
 
 // Workspace (Stage 05) -------------------------------------------------------
@@ -1049,6 +1069,25 @@ export interface DragStartParams {
 export interface DragStartResult {
   count: number
   truncated: boolean
+}
+
+/** drag.take (ADR-0049): at most this many items, and this many characters of paths, in one drop. */
+export const MAX_DROP_PATHS = 10_000
+export const MAX_DROP_CHARS = 1_000_000
+
+/** Built in the preload from the dropped File objects; a page never names a path. */
+export interface DragTakeParams {
+  paths: string[]
+}
+
+/** Files dropped from another app, as a selection that copy and move jobs take. */
+export interface DragTakeResult {
+  selection: SelectionDescriptor
+  count: number
+  /** Items that could not be read. */
+  missing: number
+  /** The one folder that holds every item, or null when there are several. */
+  folder: { dirId: number; path: string } | null
 }
 
 export interface CopyPathsResult {
@@ -2487,6 +2526,8 @@ export interface SidecarMethodMap {
   "selection.rebase": { params: SelectionParams; result: SelectionDescriptor }
   /** Electron main only. */
   "selection.paths": { params: SelectionPathsParams; result: SelectionPathsResult }
+  /** Both apps (ADR-0049): files dropped from other apps become a selection. */
+  "drag.take": { params: DragTakeParams; result: DragTakeResult }
   /** Electron main only. */
   "entry.path": { params: EntryParams; result: EntryPathResult }
   /** Electron main only ("Open with"): a file the OS handed over, by its path. */
@@ -2890,6 +2931,7 @@ export const VIEWER_METHODS = [
   "clipboard.copyText",
   "clipboard.copyImage",
   "drag.start",
+  "drag.take",
   "jobs.start",
   "jobs.cancel",
   "jobs.errors",
@@ -3092,6 +3134,7 @@ export const COMMANDER_METHODS = [
   // ADR-0033 amended: Ctrl+C in a media window opened from the commander.
   "clipboard.copyImage",
   "drag.start",
+  "drag.take",
   // Stage C03: the directory hotlist (the shared bookmarks).
   "library.addBookmark",
   "library.removeBookmark",

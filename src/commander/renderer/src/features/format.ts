@@ -105,13 +105,13 @@ export const isMuted = (item: ContentItem): boolean =>
 
 export type Glyph = GlyphName
 
-// Pictures and videos the index does not treat as media (no decoder or no
-// Chromium playback, so their kind is "file") still get the picture or video icon.
+// Pictures and videos whose kind is "file" (not supported, or listed by an
+// earlier version) still get the picture or video icon.
 const IMAGES = new Set([
   ..."avif heic heif svg ico psd raw dng cr2 cr3 nef arw orf rw2 tga jxl eps ai".split(" "),
 ])
 const VIDEOS = new Set([
-  ..."avi wmv mpg mpeg mpe m2v flv f4v 3gp 3g2 ts mts m2ts vob ogv asf divx rm rmvb".split(" "),
+  ..."avi wmv mpg mpeg mpe m2v flv f4v 3gp 3g2 m2ts vob ogv asf divx rm rmvb".split(" "),
 ])
 const AUDIO = new Set(["mp3", "wav", "flac", "aac", "m4a", "ogg", "opus", "wma", "aiff", "mid"])
 

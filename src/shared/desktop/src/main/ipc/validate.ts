@@ -21,6 +21,8 @@ import {
   MAX_MKDIR_PATH_CHARS,
   ENTRY_KINDS,
   MAX_COPY_TEXT_CHARS,
+  MAX_DROP_CHARS,
+  MAX_DROP_PATHS,
   MAX_JOB_ERRORS_PAGE,
   MAX_NAME_CHARS,
   MAX_LABEL,
@@ -1441,6 +1443,18 @@ export const validators: Record<RendererMethod, Validator> = {
   "clipboard.copyImage": entryParams,
   "drag.start": (p) =>
     shape(p, ["selection"]) ? selectionProblem(p.selection) : "expected { selection }",
+  // The preload reads these paths from dropped File objects (ADR-0049).
+  "drag.take": (p) => {
+    if (!shape(p, ["paths"]) || !Array.isArray(p.paths)) return "expected { paths }"
+    if (p.paths.length > MAX_DROP_PATHS) return "too many items were dropped at once"
+    let chars = 0
+    for (const path of p.paths as unknown[]) {
+      const problem = pathProblem(path)
+      if (problem) return problem
+      chars += (path as string).length
+    }
+    return chars <= MAX_DROP_CHARS ? null : "too many items were dropped at once"
+  },
   "clipboard.copyText": (p) =>
     shape(p, ["text"]) && typeof p.text === "string" && p.text.length <= MAX_COPY_TEXT_CHARS
       ? null

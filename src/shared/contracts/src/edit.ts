@@ -652,8 +652,8 @@ export interface EditOpenParams {
   owner?: number
 }
 
-/** The decoder family of the opened picture. */
-export type EditSourceFormat = SaveFormat | "webp"
+/** The decoder family of the opened picture; "other": AVIF, HEIC, RAW and the rest, which are read only. */
+export type EditSourceFormat = SaveFormat | "webp" | "other"
 
 export interface EditOpenResult {
   sessionId: string
@@ -666,7 +666,7 @@ export interface EditOpenResult {
   dpi: EditDpi
   /** "bitDepth": the source had more than 8 bits per channel and was reduced. */
   notice?: "bitDepth"
-  /** What a save defaults to: the source's format, or PNG when that cannot be written (WebP). */
+  /** What a save defaults to: the source's format, or PNG when that cannot be written (WebP, HEIC). */
   saveFormat: SaveFormat
   /** The original can be replaced: its format can be written and its drive has a trash. */
   canReplace: boolean

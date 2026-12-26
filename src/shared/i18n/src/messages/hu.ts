@@ -1629,8 +1629,8 @@ const messages: Messages = {
   "Replace color": "Színcsere",
   "Replace existing items": "Meglévő elemek cseréje",
   "Replace original": "Eredeti cseréje",
-  "Replace original (WebP can't be written)": "Eredeti cseréje (WebP nem írható)",
   "Replace original (this drive has no trash)": "Eredeti cseréje (ezen a meghajtón nincs kuka)",
+  "Replace original (this format can't be written)": "Eredeti cseréje (ez a formátum nem írható)",
   "Replace the file (it goes to the trash)": "A fájl lecserélése (a kukába kerül)",
   "Replace the original?": "Lecseréli az eredetit?",
   "Replace the originals": "Az eredetik lecserélése",
@@ -1862,6 +1862,8 @@ const messages: Messages = {
   Softness: "Lágyság",
   Software: "Szoftver",
   "Software and author": "Szoftver és szerző",
+  "Some formats can't be written: those pictures are saved as PNG.":
+    "Egyes formátumok nem írhatók: ezek a képek PNG-ként lesznek mentve.",
   "Something went wrong": "Valami hiba történt",
   Sort: "Rendezés",
   "Sort ascending": "Rendezés növekvő sorrendben",
@@ -1947,6 +1949,9 @@ const messages: Messages = {
   "The PDF could not be exported: {message}": "A PDF nem exportálható: {message}",
   "The background service is not running. Try again in a moment.":
     "A háttérszolgáltatás nem fut. Próbálja újra egy pillanat múlva.",
+  "The dropped items are already in this folder.":
+    "Az ide ejtett elemek már ebben a mappában vannak.",
+  "The dropped items can't be read as files.": "Az ide ejtett elemek nem olvashatók fájlként.",
   "The file changed on disk": "A fájl megváltozott a lemezen",
   "The file changed on disk. Reload?": "A fájl megváltozott a lemezen. Újratölti?",
   "The file could not be opened.": "A fájl nem nyitható meg.",
@@ -1967,6 +1972,8 @@ const messages: Messages = {
   "This editing session has ended. Copy your text to keep it, then reopen the file.":
     "Ez a szerkesztési munkamenet véget ért. Másolja ki a szöveget, hogy megmaradjon, majd nyissa meg újra a fájlt.",
   "This file can't be started as a program.": "Ez a fájl nem indítható programként.",
+  "This format can't be written, so this picture is saved as PNG or JPEG.":
+    "Ez a formátum nem írható, ezért a kép PNG vagy JPEG formátumban menthető.",
   "This program is no longer in Settings.": "Ez a program már nincs a Beállításokban.",
   "TIFF keeps the color profile and the resolution, not the camera data.":
     "A TIFF megtartja a színprofilt és a felbontást, a kameraadatokat nem.",
@@ -2253,6 +2260,8 @@ const messages: Messages = {
   "Too many entries are marked for {command}.": "Túl sok elem van jelölve ehhez: {command}.",
   "Too many items to drag at once (at most 10,000).":
     "Egyszerre túl sok elemet húzna (legfeljebb 10 000 lehet).",
+  "Too many items to drop at once (at most 10,000).":
+    "Egyszerre túl sok elemet ejtett ide (legfeljebb 10 000 lehet).",
   "Too many operations are waiting. Try again in a moment.":
     "Túl sok művelet vár. Próbálja újra egy pillanat múlva.",
   "Tool groups": "Eszközcsoportok",
@@ -2381,10 +2390,6 @@ const messages: Messages = {
   "Watermark, bottom right": "Vízjel, jobbra lent",
   "Web colors (216)": "Webszínek (216)",
   "Web, 1600 px": "Web, 1600 px",
-  "WebP can't be written, so this picture is saved as PNG or JPEG.":
-    "A WebP nem írható, ezért a kép PNG vagy JPEG formátumban menthető.",
-  "WebP can't be written: those pictures are saved as PNG.":
-    "A WebP nem írható: ezek a képek PNG-ként lesznek mentve.",
   "Western (Windows-1252, Latin-1)": "Nyugat-európai (Windows-1252, Latin-1)",
   "What the copy and move dialogs start with; each job can still choose.":
     "Ezzel indulnak a másolás és az áthelyezés párbeszédablakai; minden feladatnál módosítható.",
@@ -2542,6 +2547,8 @@ const messages: Messages = {
     "{count, plural, one {# kurzor} other {# kurzor}}",
   "{count, plural, one {# difference} other {# differences}}":
     "{count, plural, one {# különbség} other {# különbség}}",
+  "{count, plural, one {# dropped item} other {# dropped items}} could not be read.":
+    "{count, plural, one {# ide ejtett elem nem olvasható} other {# ide ejtett elem nem olvasható}}.",
   "{count, plural, one {# entry} other {# entries}}":
     "{count, plural, one {# bejegyzés} other {# bejegyzés}}",
   "{count, plural, one {# file that is not a picture} other {# files that are not pictures}}":

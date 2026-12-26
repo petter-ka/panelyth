@@ -1,3 +1,6 @@
+import type { ChildProcess } from "node:child_process"
+import { EventEmitter } from "node:events"
+import { PassThrough } from "node:stream"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("electron", () => ({ protocol: {} }))
@@ -6,11 +9,13 @@ const {
   MediaTokens,
   corsHeaders,
   mintMediaUrl,
+  parseMediaStart,
   parseMediaUrl,
   parseRange,
   toFileOpenResult,
   toMediaOpenResult,
 } = await import("../src/main/mediaProtocol")
+const { Conversions } = await import("../src/main/convertedMedia")
 const { allowPermission, contentSecurityPolicy } = await import("../src/main/security")
 
 const resolved = {
@@ -24,6 +29,8 @@ const resolved = {
   durationMs: 12_345,
   videoCodec: "h264",
   audioCodec: "aac",
+  convert: null,
+  needsConversion: false,
 }
 
 describe("media.open result", () => {
@@ -47,6 +54,64 @@ describe("media.open result", () => {
     )
     expect(r.url).toBeNull()
     expect(tokens.size).toBe(0)
+  })
+})
+
+describe("converted videos (ADR-0009)", () => {
+  const convert = { program: "/bin/ffmpeg", args: ["-i", "/videos/a.avi"], seekOption: "-ss" }
+
+  it("tells the renderer the URL is a conversion, never the command", () => {
+    const tokens = new MediaTokens()
+    const r = toMediaOpenResult(
+      { ...resolved, path: "/videos/a.avi", convert, needsConversion: true },
+      tokens,
+    )
+    expect(r).toMatchObject({ converted: true, convertible: true })
+    expect(JSON.stringify(r)).not.toMatch(/ffmpeg|videos/)
+    expect(tokens.get(parseMediaUrl(r.url!)!)).toMatchObject({ convert })
+    // A file Chromium should play keeps the conversion to fall back on; without ffmpeg there is none.
+    expect(toMediaOpenResult({ ...resolved, convert }, tokens)).toMatchObject({
+      converted: false,
+      convertible: true,
+    })
+    expect(toMediaOpenResult({ ...resolved, needsConversion: true }, tokens)).toMatchObject({
+      converted: false,
+      convertible: false,
+    })
+  })
+
+  it("takes a start position from the URL and nothing else", () => {
+    const url = `panelyth-media://m/${"0".repeat(32)}`
+    expect(parseMediaStart(url)).toBeNull()
+    expect(parseMediaStart(`${url}?t=0.000`)).toBe(0)
+    expect(parseMediaStart(`${url}?t=12.500`)).toBe(12.5)
+    expect(parseMediaUrl(`${url}?t=12.500`)).toBe("0".repeat(32))
+    for (const bad of ["?t=", "?t=-1", "?t=1e9", "?t=1;x", "?t=1&t=2", "?t=99999999"])
+      expect(parseMediaUrl(url + bad)).toBeNull()
+  })
+
+  it("runs one conversion per token, a few in all, and ends one nobody reads", async () => {
+    const children: { args: readonly string[]; kill: () => void; stdout: PassThrough }[] = []
+    const conversions = new Conversions((_program, args) => {
+      const child = Object.assign(new EventEmitter(), {
+        args,
+        stdout: new PassThrough(),
+        kill: vi.fn(),
+      })
+      children.push(child)
+      return child as unknown as ChildProcess
+    })
+    conversions.open("a", convert, 0)
+    expect(children[0]!.args).toEqual(["-i", "/videos/a.avi"])
+    // A seek replaces the token's conversion.
+    const second = conversions.open("a", convert, 12.5)
+    expect(children[1]!.args).toEqual(["-ss", "12.500", "-i", "/videos/a.avi"])
+    expect(children[0]!.kill).toHaveBeenCalled()
+    expect(conversions.size).toBe(1)
+    await second.cancel()
+    await vi.waitFor(() => expect(children[1]!.kill).toHaveBeenCalled())
+    for (const token of ["b", "c", "d", "e"]) conversions.open(token, convert, 0)
+    expect(conversions.size).toBe(4)
   })
 })
 

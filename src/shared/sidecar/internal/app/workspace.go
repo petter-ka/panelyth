@@ -189,6 +189,7 @@ func (s *indexService) registerWorkspace(srv *rpc.Server) {
 	})
 	rpc.Register(srv, "selection.rebase", s.selectionRebase)
 	rpc.Register(srv, "selection.paths", s.selectionPaths)
+	rpc.Register(srv, "drag.take", s.dragTake)
 
 	rpc.Register(srv, "library.get", func(ctx context.Context, _ emptyParams) (libraryState, error) {
 		lib, err := s.library(ctx)

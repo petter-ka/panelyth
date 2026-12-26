@@ -13,7 +13,8 @@ export function beginOwnDrag(payload: unknown): void {
   dragged = payload
   // The drag is over once the pointer moves with no button held, presses
   // again, or the window loses the focus (another app's drag starts there).
-  // Ending early is safe: a drop it misses does nothing.
+  // Ending early is safe: a drop it misses is taken as files from another app
+  // (ADR-0049), which are the same files.
   const onMove = (e: PointerEvent): void => {
     if (e.buttons === 0) endOwnDrag()
   }
@@ -33,6 +34,17 @@ export function endOwnDrag(): void {
   dragged = null
   stop?.()
   stop = null
+}
+
+/**
+ * Files from another app are over this view (ADR-0049). A picture dragged out
+ * of a web page says "Files" too, but has no file behind it: its drag carries
+ * HTML, which a file manager's never does.
+ */
+export function foreignFiles(data: DataTransfer | null | undefined): boolean {
+  if (!data || dragged !== null) return false
+  const types = Array.from(data.types)
+  return types.includes("Files") && !types.includes("text/html")
 }
 
 /** What this view is dragging, when `data` is that drag (files over this view); else null. */

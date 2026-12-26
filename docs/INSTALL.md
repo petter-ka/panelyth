@@ -67,8 +67,9 @@ Removing the program keeps your data and the cache. To remove them too, delete t
 
 ## Known limits
 
-- **Videos on macOS** need `ffmpeg` and `ffprobe` installed (for example with Homebrew) for posters, durations and
-  sizes. Windows and Linux packages bring their own.
+- **Videos on macOS** need `ffmpeg` and `ffprobe` installed (for example with Homebrew) for posters, durations,
+  sizes and to play AVI, WMV and other old formats. AVIF, HEIC, JPEG XL, SVG, PSD and other special picture formats
+  need them too. Windows and Linux packages bring their own.
 - **7z and RAR archives** in the commander need 7-Zip installed. Zip and tar archives need nothing.
 - **An older version after a newer one**: if a newer version changed the data file, an older version runs without
   your settings and bookmarks, and leaves them untouched for the newer one. Install the newer version again to get

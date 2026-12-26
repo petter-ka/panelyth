@@ -1,0 +1,2 @@
+{"at":"2026-12-26T08:51:33.817Z","test":"viewers","quickViewFollow":{"samples":30,"p95Ms":31},"lister2g":{"openMs":29,"endMs":3,"pageDownP95Ms":9,"jumpP95Ms":16,"longTasks":0,"longTaskMaxMs":0,"liveBeforeMb":8.8,"liveAfterMb":9.1,"size":2147483724},"rendererWorkingSetMb":196}
+{"at":"2026-12-26T09:19:49.967Z","test":"viewers","quickViewFollow":{"samples":30,"p95Ms":10},"lister2g":{"openMs":32,"endMs":5,"pageDownP95Ms":8,"jumpP95Ms":17,"longTasks":0,"longTaskMaxMs":0,"liveBeforeMb":8.7,"liveAfterMb":9.1,"size":2147483724},"rendererWorkingSetMb":215}

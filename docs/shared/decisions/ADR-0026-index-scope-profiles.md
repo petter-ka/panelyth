@@ -50,6 +50,7 @@ in "Consequences".
 
 ### Sessions and watching in one sidecar
 
+- (Amended by ADR-0049: dropped files have a budget of their own, 4 sessions.)
 - Sessions have a budget per app inside the one sidecar: 8 for the viewer, 24 for the commander (2 panels × visible
   tabs, find results, branch views, compare). Each app evicts only its own least-recently-used sessions.
 - The sidecar watches the folders of the **visible** app only (ADR-0020): the viewer's open folder, or the folder of

@@ -26,6 +26,7 @@ import type {
   CoverSlot,
   RpcEnvelope,
   SidecarStatus,
+  DragTakeResult,
 } from "@panelyth/contracts"
 import { vi } from "vitest"
 
@@ -262,6 +263,8 @@ export function installFakeBridge(initial: SidecarStatus = readyStatus) {
           durationMs: 0,
           videoCodec: "",
           audioCodec: "",
+          convertible: false,
+          converted: false,
         }),
       ),
     },
@@ -466,6 +469,20 @@ export function installFakeBridge(initial: SidecarStatus = readyStatus) {
     drag: {
       start: vi.fn(async (sel: { ranges: [number, number][] }) =>
         ok({ count: sel.ranges.reduce((n, [a, b]) => n + b - a, 0), truncated: false }),
+      ),
+      take: vi.fn(async (files: readonly File[]) =>
+        ok<DragTakeResult>({
+          selection: {
+            queryId: 900,
+            version: 1,
+            ranges: [[0, files.length]],
+            include: [],
+            exclude: [],
+          },
+          count: files.length,
+          missing: 0,
+          folder: null,
+        }),
       ),
     },
     edit: {

@@ -1626,8 +1626,9 @@ const messages: Messages = {
   "Replace color": "Заменить цвет",
   "Replace existing items": "Заменить существующие элементы",
   "Replace original": "Заменить оригинал",
-  "Replace original (WebP can't be written)": "Заменить оригинал (WebP нельзя записать)",
   "Replace original (this drive has no trash)": "Заменить оригинал (на этом диске нет корзины)",
+  "Replace original (this format can't be written)":
+    "Заменить оригинал (этот формат нельзя записать)",
   "Replace the file (it goes to the trash)": "Заменить файл (он попадёт в корзину)",
   "Replace the original?": "Заменить оригинал?",
   "Replace the originals": "Заменить оригиналы",
@@ -1858,6 +1859,8 @@ const messages: Messages = {
   Softness: "Мягкость",
   Software: "Программа",
   "Software and author": "Программа и автор",
+  "Some formats can't be written: those pictures are saved as PNG.":
+    "Некоторые форматы нельзя записать: эти изображения сохраняются как PNG.",
   "Something went wrong": "Что-то пошло не так",
   Sort: "Сортировка",
   "Sort ascending": "По возрастанию",
@@ -1943,6 +1946,9 @@ const messages: Messages = {
   "The PDF could not be exported: {message}": "Не удалось экспортировать PDF: {message}",
   "The background service is not running. Try again in a moment.":
     "Фоновая служба не запущена. Повторите попытку через минуту.",
+  "The dropped items are already in this folder.":
+    "Перетащенные элементы уже находятся в этой папке.",
+  "The dropped items can't be read as files.": "Перетащенные элементы нельзя прочитать как файлы.",
   "The file changed on disk": "Файл изменён на диске",
   "The file changed on disk. Reload?": "Файл изменён на диске. Перезагрузить?",
   "The file could not be opened.": "Не удалось открыть файл.",
@@ -1963,6 +1969,8 @@ const messages: Messages = {
   "This editing session has ended. Copy your text to keep it, then reopen the file.":
     "Этот сеанс редактирования завершён. Скопируйте текст, чтобы сохранить его, и откройте файл снова.",
   "This file can't be started as a program.": "Этот файл нельзя запустить как программу.",
+  "This format can't be written, so this picture is saved as PNG or JPEG.":
+    "Этот формат нельзя записать, поэтому это изображение сохраняется как PNG или JPEG.",
   "This program is no longer in Settings.": "Этой программы больше нет в настройках.",
   "TIFF keeps the color profile and the resolution, not the camera data.":
     "TIFF сохраняет цветовой профиль и разрешение, но не данные камеры.",
@@ -2247,6 +2255,8 @@ const messages: Messages = {
   "Too many entries are marked for {command}.": "Отмечено слишком много элементов для «{command}».",
   "Too many items to drag at once (at most 10,000).":
     "Слишком много элементов для перетаскивания (не более 10 000).",
+  "Too many items to drop at once (at most 10,000).":
+    "Слишком много элементов для одного перетаскивания сюда (не более 10 000).",
   "Too many operations are waiting. Try again in a moment.":
     "Слишком много операций в ожидании. Повторите попытку через минуту.",
   "Tool groups": "Группы инструментов",
@@ -2375,10 +2385,6 @@ const messages: Messages = {
   "Watermark, bottom right": "Водяной знак, справа внизу",
   "Web colors (216)": "Веб-цвета (216)",
   "Web, 1600 px": "Веб, 1600 px",
-  "WebP can't be written, so this picture is saved as PNG or JPEG.":
-    "WebP нельзя записать, поэтому это изображение сохраняется как PNG или JPEG.",
-  "WebP can't be written: those pictures are saved as PNG.":
-    "WebP нельзя записать: эти изображения сохраняются как PNG.",
   "Western (Windows-1252, Latin-1)": "Западная Европа (Windows-1252, Latin-1)",
   "What the copy and move dialogs start with; each job can still choose.":
     "С этого начинают окна копирования и перемещения; в каждой задаче можно выбрать иначе.",
@@ -2535,6 +2541,8 @@ const messages: Messages = {
     "{count, plural, one {# курсор} few {# курсора} many {# курсоров} other {# курсора}}",
   "{count, plural, one {# difference} other {# differences}}":
     "{count, plural, one {# различие} few {# различия} many {# различий} other {# различия}}",
+  "{count, plural, one {# dropped item} other {# dropped items}} could not be read.":
+    "{count, plural, one {Не удалось прочитать # перетащенный элемент} few {Не удалось прочитать # перетащенных элемента} many {Не удалось прочитать # перетащенных элементов} other {Не удалось прочитать # перетащенного элемента}}.",
   "{count, plural, one {# entry} other {# entries}}":
     "{count, plural, one {# элемент} few {# элемента} many {# элементов} other {# элемента}}",
   "{count, plural, one {# file that is not a picture} other {# files that are not pictures}}":

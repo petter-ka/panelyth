@@ -59,7 +59,7 @@ func (s *indexService) entryFromPath(ctx context.Context, p entryFromPathParams)
 		return entryFromPathResult{}, rpc.NewError(rpc.CodeInvalidArgument, "not a regular file")
 	}
 	name := filepath.Base(clean)
-	kind, ext, ok := media.Classify(name)
+	kind, ext, ok := media.ClassifyFile(name, fi.Size())
 	if !ok || !kind.IsMedia() {
 		return entryFromPathResult{}, rpc.NewError(rpc.CodeUnsupportedMedia, "not an image or a video")
 	}

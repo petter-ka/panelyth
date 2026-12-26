@@ -92,4 +92,5 @@ export {
   type AboutPort,
   type AboutState,
 } from "./aboutStore"
-export { beginOwnDrag, endOwnDrag, ownDrag } from "./ownDrag"
+export { DROP_FLASH_MS, flashDrop, leaveDrop, showDropOver } from "./dropHover"
+export { beginOwnDrag, endOwnDrag, foreignFiles, ownDrag } from "./ownDrag"

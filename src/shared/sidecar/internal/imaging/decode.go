@@ -63,15 +63,17 @@ func (d stdDecoder) Decode(r io.Reader) (image.Image, error)  { return d.decode(
 // Registry picks a decoder by extension.
 type Registry struct{ decoders []Decoder }
 
-// DefaultRegistry covers the BRS §6 image MVP formats.
+// DefaultRegistry covers the BRS §6 image formats Go decodes and camera RAW
+// previews; SetExternal adds the rest.
 func DefaultRegistry() *Registry {
 	return &Registry{decoders: []Decoder{
-		stdDecoder{"jpeg", []string{"jpg", "jpeg", "jpe", "jfif"}, jpeg.DecodeConfig, jpeg.Decode},
-		stdDecoder{"png", []string{"png"}, png.DecodeConfig, png.Decode},
+		stdDecoder{"jpeg", []string{"jpg", "jpeg", "jpe", "jfif", "mpo"}, jpeg.DecodeConfig, jpeg.Decode},
+		stdDecoder{"png", []string{"png", "apng"}, png.DecodeConfig, png.Decode},
 		stdDecoder{"gif", []string{"gif"}, gif.DecodeConfig, gif.Decode}, // first frame
 		stdDecoder{"bmp", []string{"bmp"}, bmp.DecodeConfig, bmp.Decode},
 		stdDecoder{"tiff", []string{"tif", "tiff"}, tiff.DecodeConfig, tiff.Decode},
 		stdDecoder{"webp", []string{"webp"}, webp.DecodeConfig, webp.Decode},
+		sharedRaw,
 	}}
 }
 
@@ -81,6 +83,9 @@ func (r *Registry) For(ext string) Decoder {
 		if d.CanDecode(ext) {
 			return d
 		}
+	}
+	if d := external.Load(); d != nil && (*d).CanDecode(ext) {
+		return *d
 	}
 	return nil
 }
@@ -111,6 +116,14 @@ func (r *Registry) ProbeFile(path, ext string) (Probe, error) {
 	if dec == nil {
 		return Probe{}, ErrUnsupported
 	}
+	if fd, ok := dec.(FileDecoder); ok {
+		p, err := fd.ProbeFile(path, ext)
+		if err != nil {
+			return Probe{}, err
+		}
+		p.Path, p.Decoder = path, dec
+		return p, checkSize(p.Width, p.Height)
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return Probe{}, err
@@ -127,18 +140,28 @@ func (r *Registry) ProbeFile(path, ext string) (Probe, error) {
 	if err != nil {
 		return Probe{}, err
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return Probe{}, fmt.Errorf("%w: empty image", ErrCorrupt)
-	}
-	if int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
-		return Probe{}, ErrTooLarge
+	if err := checkSize(cfg.Width, cfg.Height); err != nil {
+		return Probe{}, err
 	}
 	return Probe{Path: path, Decoder: dec, Width: cfg.Width, Height: cfg.Height, Orientation: orientation}, nil
+}
+
+func checkSize(w, h int) error {
+	if w <= 0 || h <= 0 {
+		return fmt.Errorf("%w: empty image", ErrCorrupt)
+	}
+	if int64(w)*int64(h) > MaxPixels {
+		return ErrTooLarge
+	}
+	return nil
 }
 
 // DecodeFile decodes the full image. Decoders from the standard library and
 // x/image can panic on hostile input; that is reported as ErrCorrupt.
 func DecodeFile(p Probe) (image.Image, error) {
+	if fd, ok := p.Decoder.(FileDecoder); ok {
+		return fd.DecodeFile(p, 0)
+	}
 	f, err := os.Open(p.Path)
 	if err != nil {
 		return nil, err

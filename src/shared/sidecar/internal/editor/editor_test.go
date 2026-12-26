@@ -21,6 +21,7 @@ import (
 
 	"panelyth/sidecar/internal/fileops"
 	"panelyth/sidecar/internal/imaging"
+	"panelyth/sidecar/internal/video"
 )
 
 func picture(w, h int, alpha bool) *image.NRGBA {
@@ -664,3 +665,26 @@ func TestGoroutinesStayBounded(t *testing.T) {
 }
 
 func goroutines() int { return runtime.NumGoroutine() }
+
+// Pictures ffmpeg reads open like the others; the editor cannot write them.
+func TestOpenFormatReadByFFmpeg(t *testing.T) {
+	tl := video.Locate(os.Getenv)
+	if !tl.Available() {
+		t.Skip("ffmpeg/ffprobe not installed")
+	}
+	imaging.SetExternal(tl.Stills())
+	defer imaging.SetExternal(nil)
+	p := filepath.Join(t.TempDir(), "a.ppm")
+	if err := os.WriteFile(p, append([]byte("P6 40 30 255\n"), make([]byte, 40*30*3)...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager(Config{TmpDir: t.TempDir()})
+	defer m.Shutdown()
+	s, err := m.Open(context.Background(), 1, Source{Path: p, Ext: "ppm"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Format != imaging.OtherFormat || imaging.FormatOf(s.Format) != "" || s.Width != 40 || s.Height != 30 {
+		t.Fatalf("%s %dx%d", s.Format, s.Width, s.Height)
+	}
+}

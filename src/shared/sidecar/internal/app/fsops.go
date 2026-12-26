@@ -198,7 +198,7 @@ func (s *indexService) fsMkfile(ctx context.Context, p fsMkfileParams) (fsMkfile
 		e.Details = map[string]string{"reason": fileops.CodeExists}
 		return fsMkfileResult{}, e
 	}
-	kind, ext, ok := media.Classify(name)
+	kind, ext, ok := media.ClassifyFile(name, fi.Size())
 	if !ok {
 		kind = media.KindFile
 	}

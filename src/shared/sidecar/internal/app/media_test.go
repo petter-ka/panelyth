@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"panelyth/sidecar/internal/fixture"
@@ -29,6 +30,10 @@ func TestMediaResolveVideo(t *testing.T) {
 		fixture.VideoSpec{Width: 320, Height: 240, Seconds: 1.5, Codec: "libvpx-vp9", Audio: true}); err != nil {
 		t.Fatal(err)
 	}
+	if err := fixture.GenerateVideo(tools.FFmpeg, filepath.Join(root, "old.avi"),
+		fixture.VideoSpec{Width: 320, Height: 240, Seconds: 1, Codec: "mpeg4", Audio: true}); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "broken.mp4"), []byte("garbage"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -48,11 +53,11 @@ func TestMediaResolveVideo(t *testing.T) {
 	}
 	dir, _ := svc.store.Dir(ctx, info.ID)
 	ids, _ := svc.store.QueryIDs(ctx, index.Descriptor{DirID: dir.ID, Sort: []index.SortKey{{Field: index.SortName}}}, dir.Key)
-	if len(ids) != 2 {
+	if len(ids) != 3 {
 		t.Fatalf("ids %v", ids)
 	}
 	reg := imaging.DefaultRegistry()
-	// Name order: broken.mp4, clip.webm.
+	// Name order: broken.mp4, clip.webm, old.avi.
 	res, err := svc.mediaResolve(ctx, reg, mediaResolveParams{EntryID: ids[1]})
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +65,18 @@ func TestMediaResolveVideo(t *testing.T) {
 	if !res.Original || res.Kind != "video" || res.Mime != "video/webm" || res.Width != 320 || res.Height != 240 ||
 		res.VideoCodec != "vp9" || res.AudioCodec != "opus" || res.DurationMs < 1400 || res.DurationMs > 1700 {
 		t.Fatalf("resolve: %+v", res)
+	}
+	if res.NeedsConversion || res.Convert == nil {
+		t.Fatalf("a WebM plays from the file, with a conversion to fall back on: %+v", res)
+	}
+	// Chromium can't read an AVI: only the conversion plays.
+	res, err = svc.mediaResolve(ctx, reg, mediaResolveParams{EntryID: ids[2]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Kind != "video" || !res.Original || res.VideoCodec != "mpeg4" || !res.NeedsConversion || res.Convert == nil ||
+		res.Convert.Program != tools.FFmpeg || !slices.Contains(res.Convert.Args, res.Path) {
+		t.Fatalf("resolve avi: %+v", res)
 	}
 	_, err = svc.mediaResolve(ctx, reg, mediaResolveParams{EntryID: ids[0]})
 	var rerr *rpc.Error

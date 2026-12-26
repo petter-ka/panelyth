@@ -148,7 +148,7 @@ would be indexed and thumbnails generated twice.
   contents and the commander is a `WebContentsView` laid over it, so the existing window code, dialogs and tests are
   unchanged. Focus moves with the switch (`webContents.focus()`), keys reach only the visible app (e2e), each view has
   its own DevTools in development, and Playwright reaches the commander's page through `app.windows()`. Drag and drop
-  from the OS is checked when the commander gets drop targets (Stage C04).
+  from the OS is ADR-0049.
 - ~~Whether the hidden app view is kept forever or released after idle~~ — **resolved 2026-10-05 (owner decision
   after Stage C00):** the hidden view is kept, so a switch stays within one frame. Measured: the commander view costs
   about 97 MB at idle (one more renderer process); both views total about 153 MB over an empty Electron window. The

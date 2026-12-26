@@ -248,13 +248,14 @@ func (s *Service) coverSources(ctx context.Context, dir string) []index.Source {
 
 // findCoverSources reads dir in chunks and stops at MaxCovers media files or
 // coverScanLimit entries. Hidden entries and links are skipped, as in scans
-// (ADR-0015); videos only count when posters can be made.
+// (ADR-0015); files only count when a preview can be made.
 func findCoverSources(ctx context.Context, dir, dirKey string, videos bool) ([]index.Source, error) {
 	f, err := os.Open(dir)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	reg := imaging.DefaultRegistry()
 	var out []index.Source
 	seen := 0
 	for len(out) < MaxCovers && seen < coverScanLimit {
@@ -267,12 +268,15 @@ func findCoverSources(ctx context.Context, dir, dirKey string, videos bool) ([]i
 			if e.IsDir() || e.Type()&fs.ModeSymlink != 0 || fsx.IsHidden(e) {
 				continue
 			}
-			kind, ext, ok := media.Classify(e.Name())
-			if !ok || (kind == media.KindVideo && !videos) {
-				continue
+			if _, ext, ok := media.Classify(e.Name()); !ok && ext != "ts" && ext != "mts" {
+				continue // without asking for its size
 			}
 			info, err := e.Info()
 			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			kind, ext, ok := media.ClassifyFile(e.Name(), info.Size())
+			if !ok || (kind == media.KindVideo && !videos) || (kind == media.KindImage && reg.For(ext) == nil) {
 				continue
 			}
 			out = append(out, index.Source{Kind: kind, Ext: ext, Size: info.Size(),

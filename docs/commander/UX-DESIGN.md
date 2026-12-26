@@ -427,6 +427,7 @@ Commander): Settings → Panels → Typed letters → "Go to the command line"; 
   a connection get none. User commands with placeholders and consoles stay under Editor and tools.
 - Double-click opens.
 - Drag from one panel to the other copies (Shift moves); dropping on a tab or a drive button targets that folder.
+  Files dragged in from another app do the same; a panel on a connection uploads them (ADR-0049).
   The same drag carries the files to other apps (ADR-0040); entries of an archive or a connection drag only inside
   the app.
 

@@ -5,8 +5,8 @@ import type {
   JobStartParams,
   SelectionDescriptor,
 } from "@panelyth/contracts"
-import { isSelectionDescriptor } from "@panelyth/contracts"
-import { beginOwnDrag, endOwnDrag, ownDrag } from "@panelyth/renderer-core"
+import { isSelectionDescriptor, MAX_DROP_PATHS } from "@panelyth/contracts"
+import { beginOwnDrag, endOwnDrag, foreignFiles, ownDrag } from "@panelyth/renderer-core"
 import { create } from "zustand"
 import { bridge, PanelythError, isBridgeAvailable } from "../../bridge"
 import { formatCount } from "../../lib/format"
@@ -204,20 +204,75 @@ export function beginSelectionDrag(e: { preventDefault(): void }): void {
   )
 }
 
-/** This view's tile drag is over a folder (files from other apps are not taken). */
-export function canAcceptSelectionDrop(dataTransfer: DataTransfer): boolean {
-  return ownDrag(dataTransfer) !== null
+/** A drop on a folder: this view's tile drag, or files from another app (ADR-0049). */
+export type DropPayload = string | readonly File[]
+
+/** This view's tile drag, or files from another app, are over a folder. */
+export function canAcceptDrop(dataTransfer: DataTransfer): boolean {
+  return ownDrag(dataTransfer) !== null || foreignFiles(dataTransfer)
 }
 
-/** The dropped tile drag's selection (for askDropTransfer), or null; the drag is over. */
-export function takeSelectionDrop(dataTransfer: DataTransfer): string | null {
+/** What was dropped (for askDropTransfer), or null; this view's own drag is over. */
+export function takeDrop(dataTransfer: DataTransfer): DropPayload | null {
   const payload = ownDrag<string>(dataTransfer)
-  if (payload !== null) endOwnDrag()
-  return payload
+  if (payload !== null) {
+    endOwnDrag()
+    return payload
+  }
+  // Read now: the list is empty once the event is over.
+  return foreignFiles(dataTransfer) ? Array.from(dataTransfer.files) : null
 }
 
-/** Opens the copy/move confirmation for a validated internal drag payload. */
-export function askDropTransfer(payload: string, destination: string, folderName: string): void {
+const TOO_MANY_DROPPED = msg("Too many items to drop at once (at most 10,000).")
+const NOTHING_DROPPED = msg("The dropped items can't be read as files.")
+const ALREADY_HERE = msg("The dropped items are already in this folder.")
+
+/** Files from another app: Go makes a selection of them, then the same question. */
+async function askDropFiles(
+  files: readonly File[],
+  destination: string,
+  folderName: string,
+): Promise<void> {
+  if (files.length > MAX_DROP_PATHS) {
+    set({ error: t(TOO_MANY_DROPPED) })
+    return
+  }
+  try {
+    const drop = await bridge.dragTake(files)
+    if (drop.folder?.path === destination) {
+      set({ error: t(ALREADY_HERE) })
+      return
+    }
+    set({
+      error:
+        drop.missing > 0
+          ? t("{count, plural, one {# dropped item} other {# dropped items}} could not be read.", {
+              count: drop.missing,
+            })
+          : null,
+      dialog: {
+        kind: "dropTransfer",
+        selection: drop.selection,
+        count: drop.count,
+        destination,
+        folderName,
+      },
+    })
+  } catch {
+    set({ error: t(NOTHING_DROPPED) })
+  }
+}
+
+/** Opens the copy/move confirmation for what was dropped on a folder. */
+export function askDropTransfer(
+  payload: DropPayload,
+  destination: string,
+  folderName: string,
+): void {
+  if (typeof payload !== "string") {
+    void askDropFiles(payload, destination, folderName)
+    return
+  }
   let value: unknown
   try {
     value = JSON.parse(payload)

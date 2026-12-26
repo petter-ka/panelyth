@@ -349,7 +349,6 @@ const TreeRowView = memo(function TreeRowView({
   current,
   focused,
 }: TreeRowProps) {
-  const [dragOver, setDragOver] = useState(false)
   if (row.type === "note") {
     return (
       <div
@@ -375,14 +374,13 @@ const TreeRowView = memo(function TreeRowView({
       data-path={node.path}
       data-tooltip-content={node.path}
       className={[
-        "mx-1 flex h-full cursor-default items-center gap-1 rounded-sm pr-2",
+        "drop-target mx-1 flex h-full cursor-default items-center gap-1 rounded-sm pr-2",
         current ? "bg-raised font-medium text-text" : "text-text hover:bg-raised/60",
         cursor
           ? focused
             ? "outline-1 -outline-offset-1 outline-accent"
             : "outline-1 -outline-offset-1 outline-border"
           : "",
-        dragOver ? "bg-accent/15 outline-1 -outline-offset-1 outline-accent" : "",
       ].join(" ")}
       style={{ paddingLeft: 4 + depth * INDENT }}
       onMouseDown={() => setTreeCursor(id, key)}
@@ -402,15 +400,7 @@ const TreeRowView = memo(function TreeRowView({
           top: Math.max(4, e.clientY - (pane?.top ?? 0)),
         })
       }}
-      onDragOver={(e) => {
-        drop.onDragOver(e)
-        if (e.defaultPrevented) setDragOver(true)
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        setDragOver(false)
-        drop.onDrop(e)
-      }}
+      {...drop}
     >
       <TreeTwisty
         name={node.name}

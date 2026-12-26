@@ -262,7 +262,7 @@ func listDir(ctx context.Context, c *Compiled, j dirJob, chunk int, cnt *counter
 				hit.Kind, hit.Ext = media.KindLink, media.Ext(name)
 			case !isDir:
 				var ok bool
-				if hit.Kind, hit.Ext, ok = media.Classify(name); !ok {
+				if hit.Kind, hit.Ext, ok = media.ClassifyFile(name, size); !ok {
 					hit.Kind = media.KindFile
 				}
 			}

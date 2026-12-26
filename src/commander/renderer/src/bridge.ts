@@ -21,6 +21,7 @@ import type {
   ConflictPolicy,
   CopyPathsResult,
   DragStartResult,
+  DragTakeResult,
   DiffAction,
   FsMkdirResult,
   FsMkfileResult,
@@ -340,6 +341,9 @@ export const bridge = {
   /** Files to other apps (ADR-0040): main starts the OS's drag of the selection. */
   dragStart: (selection: SelectionDescriptor): Promise<DragStartResult> =>
     unwrap(() => api().drag.start(selection)),
+  /** Files dropped from another app (ADR-0049), as a selection. */
+  dragTake: (files: readonly File[]): Promise<DragTakeResult> =>
+    unwrap(() => api().drag.take(files)),
   /** Puts an indexed picture on the OS clipboard (Go decodes it, main hands it over). */
   copyImage: async (entryId: number): Promise<void> => {
     await unwrap(() => api().clipboard.copyImage(entryId))

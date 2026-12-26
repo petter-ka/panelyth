@@ -88,6 +88,7 @@ import {
   type Bookmark,
   type Crumb,
   type DirChild,
+  type DragTakeResult,
   type EntryFromPathResult,
   type EntryPathResult,
   type ClipboardImageResult,
@@ -882,7 +883,13 @@ export const sidecarResultGuards: ResultGuards = {
     isInt(v.durationMs) &&
     v.durationMs >= 0 &&
     isStr(v.videoCodec) &&
-    isStr(v.audioCodec),
+    isStr(v.audioCodec) &&
+    (v.convert === null ||
+      (isRec(v.convert) &&
+        isStr(v.convert.program) &&
+        arrayOf(v.convert.args, isStr) &&
+        isStr(v.convert.seekOption))) &&
+    isBool(v.needsConversion),
   "preview.ensure": (v): v is PreviewEnsureResult =>
     isRec(v) &&
     Array.isArray(v.items) &&
@@ -920,6 +927,12 @@ export const sidecarResultGuards: ResultGuards = {
   "selection.rebase": isSelectionDescriptor,
   "selection.paths": (v): v is SelectionPathsResult =>
     isRec(v) && arrayOf(v.paths, isStr) && isBool(v.truncated),
+  "drag.take": (v): v is DragTakeResult =>
+    isRec(v) &&
+    isSelectionDescriptor(v.selection) &&
+    isCount(v.count) &&
+    isCount(v.missing) &&
+    (v.folder === null || (isRec(v.folder) && isInt(v.folder.dirId) && isStr(v.folder.path))),
   "entry.path": (v): v is EntryPathResult =>
     isRec(v) && isStr(v.path) && isStr(v.kind) && entryKinds.has(v.kind) && isBool(v.program),
   "entry.fromPath": (v): v is EntryFromPathResult =>
@@ -1002,7 +1015,7 @@ export const sidecarResultGuards: ResultGuards = {
     isStr(v.name) &&
     isCount(v.width) &&
     isCount(v.height) &&
-    (saveFormats.has(v.format) || v.format === "webp") &&
+    (saveFormats.has(v.format) || v.format === "webp" || v.format === "other") &&
     isBool(v.hasAlpha) &&
     isDpi(v.dpi) &&
     (v.notice === undefined || v.notice === "bitDepth") &&

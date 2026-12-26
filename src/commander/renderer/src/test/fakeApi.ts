@@ -32,6 +32,7 @@ import {
   type ProgramTarget,
   type SharedContext,
   type Volume,
+  type DragTakeResult,
 } from "@panelyth/contracts"
 import type {
   GitBranch,
@@ -1372,6 +1373,20 @@ export function installFakeCommander(options: FakeOptions) {
       start: vi.fn(async (sel: SelectionDescriptor) =>
         ok({ count: resolve(sel).length, truncated: false }),
       ),
+      take: vi.fn(async (files: readonly File[]) =>
+        ok<DragTakeResult>({
+          selection: {
+            queryId: 900,
+            version: 1,
+            ranges: [[0, files.length]],
+            include: [],
+            exclude: [],
+          },
+          count: files.length,
+          missing: 0,
+          folder: null,
+        }),
+      ),
     },
     places: {
       list: vi.fn(async () =>
@@ -1609,6 +1624,8 @@ export function installFakeCommander(options: FakeOptions) {
           durationMs: e.kind === "video" ? 5000 : 0,
           videoCodec: e.kind === "video" ? "h264" : "",
           audioCodec: "",
+          convertible: false,
+          converted: false,
         })
       }),
       // A media window's questions are answered here (tests emit mediaWindow.* events).

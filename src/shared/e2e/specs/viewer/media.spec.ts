@@ -395,17 +395,156 @@ test.describe("video playback + media preview (Stage 06)", () => {
     }
   })
 
-  test("unsupported and damaged videos say why and offer a way out", async () => {
+  test("AVI and WMV get posters, play as a conversion and seek", async () => {
     test.setTimeout(120_000)
-    const { app, page } = await launchApp({ PANELYTH_TEST_DIALOG_PATH: copyOfVideos() })
+    const dir = join(mkdtempSync(join(tmpdir(), "panelyth-media-")), "old-videos")
+    mkdirSync(dir)
+    ff(...src(640, 360, 20), "-c:v", "mpeg4", "-c:a", "libmp3lame", join(dir, "old.avi"))
+    ff(...src(640, 360, 20), "-c:v", "wmv2", "-c:a", "wmav2", join(dir, "old.wmv"))
+    const { app, page } = await launchApp({ PANELYTH_TEST_DIALOG_PATH: dir })
     try {
       await waitForReady(page)
       await showDialogFolder(page)
-      const legacy = await findTile(page, "legacy.mkv")
-      await legacy.click()
+      await expect
+        .poll(() => posterCounts(page), { timeout: 30_000 })
+        .toEqual({ videos: 2, posters: 2 })
       const player = page.getByTestId("video-player")
-      // Chromium either rejects the file at once or plays its audio with no
-      // picture (detected on loadedmetadata); both end in the unsupported state.
+      const element = page.getByTestId("video-element")
+      const time = () => element.evaluate((v: HTMLVideoElement) => v.currentTime)
+      for (const name of ["old.avi", "old.wmv"]) {
+        await tileByName(page, name).click()
+        await expect(player).toHaveAttribute("aria-label", `Video player: ${name}`)
+        await expect(page.getByTestId("video-time")).toHaveText("0:00 / 0:20")
+        const t0 = Date.now()
+        await player.getByRole("button", { name: "Play", exact: true }).click()
+        await expect.poll(time, { timeout: 15_000 }).toBeGreaterThan(0.2)
+        const playToPictureMs = Date.now() - t0
+        expect(
+          await element.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight]),
+        ).toEqual([640, 360])
+        const t1 = Date.now()
+        await page.getByTestId("video-seek").fill("15")
+        await expect(element).toHaveAttribute("src", /\?t=15\.000$/)
+        await expect.poll(time, { timeout: 15_000 }).toBeGreaterThan(0.2)
+        const seekToPictureMs = Date.now() - t1
+        await expect(page.getByTestId("video-time")).toHaveText(/^0:1[5-9] \/ 0:20$/)
+        // It ends where the file ends, and Play starts it over.
+        await expect(player).toHaveAttribute("data-state", "paused", { timeout: 15_000 })
+        await player.getByRole("button", { name: "Play", exact: true }).click()
+        await expect(element).toHaveAttribute("src", /\?t=0\.000$/)
+        await expect.poll(time, { timeout: 15_000 }).toBeGreaterThan(0.2)
+        writeResult({ test: "converted-video", name, playToPictureMs, seekToPictureMs })
+      }
+    } finally {
+      await app.close()
+    }
+  })
+
+  test("old codecs, and files Chromium turns down, play as a conversion", async () => {
+    test.setTimeout(120_000)
+    const dir = join(mkdtempSync(join(tmpdir(), "panelyth-media-")), "old-codecs")
+    mkdirSync(dir)
+    ff(...src(640, 360, 6), "-c:v", "mpeg4", "-c:a", "libmp3lame", join(dir, "legacy.mkv"))
+    ff(...src(640, 360, 6), "-c:v", "mjpeg", "-c:a", "pcm_s16le", join(dir, "camera.mov"))
+    ff(...src(640, 360, 6), "-c:v", "mpeg2video", "-c:a", "mp2", join(dir, "tape.mpg"))
+    const tv = ["-c:v", "mpeg2video", "-b:v", "4M", "-c:a", "ac3"]
+    ff(...src(640, 360, 6), ...tv, join(dir, "tv.ts"))
+    ff(
+      ...src(640, 360, 6),
+      "-c:v",
+      "flv1",
+      "-c:a",
+      "libmp3lame",
+      "-ar",
+      "44100",
+      join(dir, "web.flv"),
+    )
+    // TypeScript shares its extension with television recordings.
+    writeFileSync(join(dir, "index.ts"), "export const x = 1\n".repeat(100))
+    // An AVI named .mp4: H.264 in name and codec, so only trying it tells.
+    const h264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "libmp3lame", "-f", "avi"]
+    ff(...src(640, 360, 6), ...h264, join(dir, "misnamed.mp4"))
+    const { app, page } = await launchApp({ PANELYTH_TEST_DIALOG_PATH: dir })
+    try {
+      await waitForReady(page)
+      await showDialogFolder(page)
+      const player = page.getByTestId("video-player")
+      const element = page.getByTestId("video-element")
+      await expect
+        .poll(() => posterCounts(page), { timeout: 30_000 })
+        .toEqual({ videos: 6, posters: 6 })
+      await expect(tileByName(page, "index.ts")).toHaveCount(0)
+      const names = ["legacy.mkv", "camera.mov", "misnamed.mp4", "tape.mpg", "tv.ts", "web.flv"]
+      for (const name of names) {
+        await tileByName(page, name).click()
+        await expect(player).toHaveAttribute("aria-label", `Video player: ${name}`)
+        await expect(element).toHaveAttribute("src", /\?t=0\.000$/, { timeout: 10_000 })
+        await player.getByRole("button", { name: "Play", exact: true }).click()
+        await expect
+          .poll(() => element.evaluate((v: HTMLVideoElement) => v.currentTime), {
+            message: `${name} plays`,
+            timeout: 15_000,
+          })
+          .toBeGreaterThan(0.2)
+        expect(await element.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBe(640)
+        await expect(player).not.toHaveAttribute("data-problem")
+      }
+    } finally {
+      await app.close()
+    }
+  })
+
+  test("AVIF, JPEG XL, SVG and other pictures get tiles and open in the viewer", async () => {
+    test.setTimeout(120_000)
+    const dir = join(mkdtempSync(join(tmpdir(), "panelyth-media-")), "pictures")
+    mkdirSync(dir)
+    const picture = ["-f", "lavfi", "-i", "testsrc2=size=1600x900", "-frames:v", "1"]
+    const avif = ["-c:v", "libaom-av1", "-still-picture", "1", "-cpu-used", "8"]
+    ff(...picture, ...avif, "-pix_fmt", "yuv420p", join(dir, "a.avif"))
+    for (const name of ["b.jxl", "c.jp2", "d.tga"]) ff(...picture, join(dir, name))
+    writeFileSync(
+      join(dir, "e.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><circle cx="8" cy="4" r="4"/></svg>',
+    )
+    const { app, page } = await launchApp({ PANELYTH_TEST_DIALOG_PATH: dir })
+    try {
+      await waitForReady(page)
+      await showDialogFolder(page)
+      const pane = page.getByTestId("preview-pane")
+      const sizes = { "a.avif": "1600 × 900", "b.jxl": "1600 × 900", "e.svg": "16 × 9" }
+      for (const name of ["a.avif", "b.jxl", "c.jp2", "d.tga", "e.svg"]) {
+        const tile = tileByName(page, name)
+        await expect
+          .poll(() => tile.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth), {
+            timeout: 30_000,
+          })
+          .toBeGreaterThan(100)
+        await tile.click()
+        await expect(pane.getByTestId("viewer-fit-layer")).toBeVisible({ timeout: 15_000 })
+        await expect(page.getByTestId("preview-details")).toContainText(
+          sizes[name as keyof typeof sizes] ?? "1600 × 900",
+        )
+      }
+    } finally {
+      await app.close()
+    }
+  })
+
+  test("a video that can't be played says so and offers a way out", async () => {
+    test.setTimeout(120_000)
+    const dir = join(mkdtempSync(join(tmpdir(), "panelyth-media-")), "no-ffmpeg")
+    mkdirSync(dir)
+    ff(...src(640, 360, 4), "-c:v", "mpeg4", "-c:a", "libmp3lame", join(dir, "legacy.avi"))
+    // Without ffmpeg there is no conversion.
+    const { app, page } = await launchApp({
+      PANELYTH_TEST_DIALOG_PATH: dir,
+      PANELYTH_FFMPEG: "off",
+    })
+    try {
+      await waitForReady(page)
+      await showDialogFolder(page)
+      await tileByName(page, "legacy.avi").click()
+      const player = page.getByTestId("video-player")
       const play = page
         .getByRole("toolbar", { name: "Playback controls" })
         .getByRole("button", { name: "Play" })
@@ -413,7 +552,7 @@ test.describe("video playback + media preview (Stage 06)", () => {
       // Play is disabled the moment the player knows, which can fall between these two calls.
       if (await play.isEnabled()) await play.click({ timeout: 1_000 }).catch(() => undefined)
       await expect(player).toHaveAttribute("data-problem", "unsupported", { timeout: 10_000 })
-      await expect(player).toContainText("MPEG-4 Part 2 video isn't supported")
+      await expect(player).toContainText("This video can't be played here")
       await player.getByRole("button", { name: "Open with default app" }).click()
       const log = await app.evaluate(
         () =>
@@ -421,8 +560,19 @@ test.describe("video playback + media preview (Stage 06)", () => {
             .__panelythShellLog,
       )
       expect(log.at(-1)).toMatchObject({ action: "open" })
-      expect(log.at(-1)!.value).toMatch(/legacy\.mkv$/)
+      expect(log.at(-1)!.value).toMatch(/legacy\.avi$/)
+    } finally {
+      await app.close()
+    }
+  })
 
+  test("a damaged video says so", async () => {
+    test.setTimeout(120_000)
+    const { app, page } = await launchApp({ PANELYTH_TEST_DIALOG_PATH: copyOfVideos() })
+    try {
+      await waitForReady(page)
+      await showDialogFolder(page)
+      const player = page.getByTestId("video-player")
       await (await findTile(page, "zz_broken.mp4")).click()
       await expect(player).toHaveAttribute("data-problem", "damaged", { timeout: 10_000 })
       await expect(player).toContainText("This video is damaged")

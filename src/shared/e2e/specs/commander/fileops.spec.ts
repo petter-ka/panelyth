@@ -13,7 +13,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { randomBytes } from "node:crypto"
 import { expect, test, type Page } from "@playwright/test"
-import { expectWithinBudget, repoRoot } from "../../launch"
+import { expectWithinBudget, repoRoot, showViewerFolder } from "../../launch"
 import { commanderOf, cursorTo, goTo, launch, openFolder, type Side } from "./helpers"
 
 // Stage C04: file operations (docs/commander/stages/C04-file-operations.md;
@@ -455,4 +455,60 @@ test.describe("dragging files to other apps (ADR-0040)", () => {
       rmSync(src, { recursive: true, force: true })
     }
   })
+})
+
+test.describe("files dropped from other apps (ADR-0049)", () => {
+  for (const which of ["commander", "viewer"] as const) {
+    test(`${which}: dropped files are copied into the open folder`, async () => {
+      const src = mkdtempSync(join(tmpdir(), "panelyth-dropsrc-"))
+      const dst = mkdtempSync(join(tmpdir(), "panelyth-dropdst-"))
+      writeFileSync(join(src, "one.txt"), "one")
+      writeFileSync(join(src, "two.txt"), "two")
+      const { app, page: viewer } = await launch(which)
+      try {
+        const page = which === "commander" ? await commanderOf(app) : viewer
+        if (which === "commander") await openFolder(page, "left", dst)
+        else await showViewerFolder(page, dst)
+        // A file input's files have a path behind them, as a drop's do.
+        await page.evaluate(() => {
+          const input = document.createElement("input")
+          input.type = "file"
+          input.multiple = true
+          input.id = "e2e-drop"
+          document.body.append(input)
+        })
+        await page.locator("#e2e-drop").setInputFiles([join(src, "one.txt"), join(src, "two.txt")])
+        const target =
+          which === "commander"
+            ? "[data-testid=grid-left] > :first-child"
+            : "[data-testid=content-drop]"
+        // A file the page made up has no path and is left out.
+        await page.evaluate((selector) => {
+          const dataTransfer = new DataTransfer()
+          const input = document.querySelector<HTMLInputElement>("#e2e-drop")!
+          for (const f of input.files!) dataTransfer.items.add(f)
+          dataTransfer.items.add(new File(["x"], "made-up.txt"))
+          input.remove()
+          const el = document.querySelector(selector)!
+          for (const type of ["dragover", "drop"])
+            el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }))
+        }, target)
+        if (which === "commander") {
+          await expect(page.getByRole("dialog")).toContainText("2 items")
+          await page.getByRole("dialog").getByRole("button", { name: "Copy", exact: true }).click()
+        } else {
+          const dialog = page.getByRole("dialog")
+          await expect(dialog).toContainText("2 items")
+          await dialog.getByRole("button", { name: "Copy", exact: true }).click()
+        }
+        await expect.poll(() => readdirSync(dst).sort()).toEqual(["one.txt", "two.txt"])
+        await expect.poll(() => readFileSync(join(dst, "two.txt"), "utf8")).toBe("two")
+        expect(readdirSync(src).sort()).toEqual(["one.txt", "two.txt"])
+      } finally {
+        await app.close()
+        rmSync(src, { recursive: true, force: true })
+        rmSync(dst, { recursive: true, force: true })
+      }
+    })
+  }
 })

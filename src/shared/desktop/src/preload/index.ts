@@ -16,6 +16,7 @@ import {
   type RpcEnvelope,
   type SelectionDescriptor,
 } from "@panelyth/contracts"
+import { droppedPaths } from "./droppedPaths"
 
 const invoke = <R>(method: RendererMethod, params?: unknown): Promise<RpcEnvelope<R>> =>
   ipcRenderer.invoke(IPC_INVOKE, method, params) as Promise<RpcEnvelope<R>>
@@ -242,6 +243,7 @@ const api: PanelythApi = {
   },
   drag: {
     start: (sel) => invoke("drag.start", { selection: selection(sel) }),
+    take: (files) => invoke("drag.take", { paths: droppedPaths(files) }),
   },
   // The image editor (Stage 12). An edit list is plain JSON from the editor's
   // store; main checks its structure and Go its meaning.

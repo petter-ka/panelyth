@@ -102,6 +102,7 @@ import type {
   CopyImageResult,
   CopyPathsResult,
   DragStartResult,
+  DragTakeResult,
   LibraryState,
   ListDirsResult,
   OkResult,
@@ -327,6 +328,8 @@ export interface PanelythApi {
   /** Files to other apps (ADR-0040): the OS's drag of the selection. */
   drag: {
     start(selection: SelectionDescriptor): Promise<RpcEnvelope<DragStartResult>>
+    /** Files from other apps (ADR-0049): the dropped File objects, as a selection. */
+    take(files: readonly File[]): Promise<RpcEnvelope<DragTakeResult>>
   }
   /**
    * The image editor (Stage 12, ADR-0035): a session per window, frames as
@@ -769,6 +772,8 @@ export interface CommanderApi {
   /** Files to other apps (ADR-0040): the OS's drag of the selection. */
   drag: {
     start(selection: SelectionDescriptor): Promise<RpcEnvelope<DragStartResult>>
+    /** Files from other apps (ADR-0049): the dropped File objects, as a selection. */
+    take(files: readonly File[]): Promise<RpcEnvelope<DragTakeResult>>
   }
   context: {
     publish(

@@ -1638,10 +1638,10 @@ const messages: Messages = {
   "Replace color": "Farbe ersetzen",
   "Replace existing items": "Vorhandene Elemente ersetzen",
   "Replace original": "Original ersetzen",
-  "Replace original (WebP can't be written)":
-    "Original ersetzen (WebP kann nicht geschrieben werden)",
   "Replace original (this drive has no trash)":
     "Original ersetzen (dieses Laufwerk hat keinen Papierkorb)",
+  "Replace original (this format can't be written)":
+    "Original ersetzen (dieses Format kann nicht geschrieben werden)",
   "Replace the file (it goes to the trash)": "Datei ersetzen (sie kommt in den Papierkorb)",
   "Replace the original?": "Original ersetzen?",
   "Replace the originals": "Originale ersetzen",
@@ -1876,6 +1876,8 @@ const messages: Messages = {
   Softness: "Weichheit",
   Software: "Software",
   "Software and author": "Software und Autor",
+  "Some formats can't be written: those pictures are saved as PNG.":
+    "Einige Formate können nicht geschrieben werden: Diese Bilder werden als PNG gespeichert.",
   "Something went wrong": "Etwas ist schiefgelaufen",
   Sort: "Sortieren",
   "Sort ascending": "Aufsteigend sortieren",
@@ -1962,6 +1964,10 @@ const messages: Messages = {
   "The PDF could not be exported: {message}": "Das PDF konnte nicht exportiert werden: {message}",
   "The background service is not running. Try again in a moment.":
     "Der Hintergrunddienst läuft nicht. Versuchen Sie es gleich noch einmal.",
+  "The dropped items are already in this folder.":
+    "Die abgelegten Elemente sind bereits in diesem Ordner.",
+  "The dropped items can't be read as files.":
+    "Die abgelegten Elemente können nicht als Dateien gelesen werden.",
   "The file changed on disk": "Die Datei wurde auf dem Datenträger geändert",
   "The file changed on disk. Reload?": "Die Datei wurde auf dem Datenträger geändert. Neu laden?",
   "The file could not be opened.": "Die Datei konnte nicht geöffnet werden.",
@@ -1984,6 +1990,8 @@ const messages: Messages = {
     "Diese Bearbeitungssitzung ist beendet. Kopieren Sie Ihren Text, um ihn zu behalten, und öffnen Sie die Datei erneut.",
   "This file can't be started as a program.":
     "Diese Datei kann nicht als Programm gestartet werden.",
+  "This format can't be written, so this picture is saved as PNG or JPEG.":
+    "Dieses Format kann nicht geschrieben werden, daher wird dieses Bild als PNG oder JPEG gespeichert.",
   "This program is no longer in Settings.": "Dieses Programm ist nicht mehr in den Einstellungen.",
   "TIFF keeps the color profile and the resolution, not the camera data.":
     "TIFF behält das Farbprofil und die Auflösung, nicht die Kameradaten.",
@@ -2288,6 +2296,8 @@ const messages: Messages = {
   "Too many entries are marked for {command}.": "Für {command} sind zu viele Einträge markiert.",
   "Too many items to drag at once (at most 10,000).":
     "Zu viele Elemente zum Ziehen auf einmal (höchstens 10.000).",
+  "Too many items to drop at once (at most 10,000).":
+    "Zu viele Elemente auf einmal abgelegt (höchstens 10.000).",
   "Too many operations are waiting. Try again in a moment.":
     "Zu viele Vorgänge warten. Versuchen Sie es gleich noch einmal.",
   "Tool groups": "Werkzeuggruppen",
@@ -2416,10 +2426,6 @@ const messages: Messages = {
   "Watermark, bottom right": "Wasserzeichen, unten rechts",
   "Web colors (216)": "Webfarben (216)",
   "Web, 1600 px": "Web, 1600 px",
-  "WebP can't be written, so this picture is saved as PNG or JPEG.":
-    "WebP kann nicht geschrieben werden, daher wird dieses Bild als PNG oder JPEG gespeichert.",
-  "WebP can't be written: those pictures are saved as PNG.":
-    "WebP kann nicht geschrieben werden: Diese Bilder werden als PNG gespeichert.",
   "Western (Windows-1252, Latin-1)": "Westeuropäisch (Windows-1252, Latin-1)",
   "What the copy and move dialogs start with; each job can still choose.":
     "Die Vorgabe der Kopier- und Verschiebedialoge; jede Aufgabe kann weiterhin selbst wählen.",
@@ -2580,6 +2586,8 @@ const messages: Messages = {
     "{count, plural, one {# Cursor} other {# Cursor}}",
   "{count, plural, one {# difference} other {# differences}}":
     "{count, plural, one {# Unterschied} other {# Unterschiede}}",
+  "{count, plural, one {# dropped item} other {# dropped items}} could not be read.":
+    "{count, plural, one {# abgelegtes Element konnte} other {# abgelegte Elemente konnten}} nicht gelesen werden.",
   "{count, plural, one {# entry} other {# entries}}":
     "{count, plural, one {# Eintrag} other {# Einträge}}",
   "{count, plural, one {# file that is not a picture} other {# files that are not pictures}}":

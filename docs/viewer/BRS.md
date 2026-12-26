@@ -308,7 +308,7 @@ Requirements: the original is never lost (save as copy by default; replace goes 
 non-destructive until saved, with undo/redo; sliders answer while dragged and the editor never blocks the UI or the tile
 view; pixel work is in Go and no image data crosses regular IPC; every tool is keyboard-operable, localized
 (ADR-0034) and accessible; the commander gains no editing capability (ADR-0027). Batch runs are bounded, cancellable
-and undoable. Out of scope: RAW/HEIC/AVIF, animation, layers, AI features, 16-bit editing, lossless JPEG transforms.
+and undoable. Out of scope: writing RAW/HEIC/AVIF, animation, layers, AI features, 16-bit editing, lossless JPEG transforms.
 
 ## 4. Non-functional requirements
 
@@ -342,7 +342,7 @@ Built in Stage 12 (`docs/viewer/stages/12-editor-foundation.md`): the Edit butto
 turns, any angle, straighten), flip, crop, resize, canvas size and set DPI; the histogram, EXIF and file panels;
 undo/redo and before/after; saving as a copy, to a chosen file or over the original through the trash, as JPEG, PNG,
 TIFF, BMP or GIF with the camera data kept, stripped or stripped of the location. Pictures up to 100 megapixels can be
-edited; animations, RAW, HEIC and AVIF cannot.
+edited; animations cannot. RAW, HEIC, AVIF and other read-only formats are saved as another format.
 
 ### Image MVP candidates
 
@@ -352,19 +352,20 @@ edited; animations, RAW, HEIC and AVIF cannot.
 - GIF
 - BMP
 - TIFF
+- AVIF, HEIC/HEIF, JPEG XL, JPEG 2000, SVG, ICO, PSD, TGA, DDS, EXR, HDR and other formats ffmpeg reads (ADR-0006)
+- camera RAW, through the preview stored in the file (ADR-0006)
 
 ### Video MVP candidates
 
 - MP4
 - WebM
+- AVI, WMV, FLV, MPEG, VOB, TS/MTS/M2TS, 3GP and other old containers, and old codecs in MP4, MOV and MKV (converted by ffmpeg while they play, ADR-0009)
 - other platform-supported local codecs/containers
 
 Future:
 
-- AVIF
-- HEIF/HEIC
-- RAW
-- broader video codec coverage
+- developing RAW files from the sensor data
+- sound in videos with AC-3, DTS or MP2 audio that otherwise play from the file
 
 ## 7. UX requirements
 

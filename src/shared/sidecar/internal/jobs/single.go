@@ -36,13 +36,13 @@ func (m *Manager) RenameOne(ctx context.Context, id int64, newName string, media
 	switch {
 	case isDir || t.Kind == media.KindLink:
 	case mediaOnly:
-		if k, _, ok := media.Classify(newName); !ok || k != t.Kind {
+		if k, _, ok := media.ClassifyFile(newName, t.Size); !ok || k != t.Kind {
 			return "", fileops.Errorf(fileops.CodeInvalidName, "keep the .%s extension", media.Ext(t.Name))
 		}
 	default:
 		// As a scan would classify the new name.
 		var ok bool
-		if kind, _, ok = media.Classify(newName); !ok {
+		if kind, _, ok = media.ClassifyFile(newName, t.Size); !ok {
 			kind = media.KindFile
 		}
 	}

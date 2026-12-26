@@ -1,3 +1,4 @@
+import { flashDrop, leaveDrop, showDropOver } from "@panelyth/renderer-core"
 import type { Crumb, PlaceId } from "@panelyth/contracts"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Spinner, Tooltip, TreeTwisty, TypeGlyph, useTitleBarShown } from "@panelyth/ui"
@@ -13,8 +14,9 @@ import {
 import { bridge } from "../bridge"
 import {
   askDropTransfer,
-  canAcceptSelectionDrop,
-  takeSelectionDrop,
+  canAcceptDrop,
+  takeDrop,
+  type DropPayload,
 } from "../features/jobs/jobsStore"
 import { openFolder, useFolderStore } from "../features/folder/folderStore"
 import { INTERFACE_SIZE_SCALE, useInterfaceSizeStore } from "../features/theme/interfaceSizeStore"
@@ -248,7 +250,7 @@ interface RowViewProps {
   focused: boolean
   interfaceScale: number
   onOpen(path: string): void
-  onDropTransfer(path: string, folderName: string, payload: string): void
+  onDropTransfer(path: string, folderName: string, payload: DropPayload): void
   onMenu(row: SidebarRow): void
   onFocusRow(id: string): void
 }
@@ -263,7 +265,6 @@ const RowView = memo(function RowView({
   onMenu,
   onFocusRow,
 }: RowViewProps) {
-  const [dragOver, setDragOver] = useState(false)
   const path = rowPath(row)
   // The folder is being opened from this row (a drive that is slow to answer).
   const opening = useFolderStore((s) => s.opening && path !== null && s.openingTarget === path)
@@ -301,9 +302,8 @@ const RowView = memo(function RowView({
       data-testid={row.type === "tree" ? "tree-node" : "sidebar-link"}
       data-path={path ?? undefined}
       className={[
-        "mx-1.5 flex h-full cursor-default items-center gap-1.5 rounded-md pr-2 text-xs font-medium",
+        "drop-target mx-1.5 flex h-full cursor-default items-center gap-1.5 rounded-md pr-2 text-xs font-medium",
         active ? "bg-raised text-text" : "text-text hover:bg-raised/60",
-        dragOver ? "outline-1 -outline-offset-1 outline-accent bg-accent/15" : "",
         focused ? "outline-1 -outline-offset-1 outline-accent/70" : "",
       ].join(" ")}
       style={{ paddingLeft: (6 + depth * INDENT) * interfaceScale }}
@@ -315,22 +315,19 @@ const RowView = memo(function RowView({
         if (row.type === "tree" && node?.hasChildren && !row.expanded) void expand(row.key)
       }}
       onDragOver={(e) => {
-        if (!path || !canAcceptSelectionDrop(e.dataTransfer)) return
+        if (!path || !canAcceptDrop(e.dataTransfer)) return
         e.preventDefault()
         e.dataTransfer.dropEffect = "copy"
-        setDragOver(true)
+        showDropOver(e.currentTarget)
       }}
-      onDragLeave={(e) => {
-        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
-        setDragOver(false)
-      }}
+      onDragLeave={leaveDrop}
       onDrop={(e) => {
         if (!path) return
-        const payload = takeSelectionDrop(e.dataTransfer)
+        const payload = takeDrop(e.dataTransfer)
         if (!payload) return
         e.preventDefault()
         e.stopPropagation()
-        setDragOver(false)
+        flashDrop(e.currentTarget)
         onDropTransfer(path, label, payload)
       }}
       onContextMenu={() => onMenu(row)}

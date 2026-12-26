@@ -56,7 +56,8 @@ persisted with the workspace and managed entirely in React/UI state.
 - The pane follows the settled selection (150 ms), embeds the shared `ImageViewer` for images and the `VideoPlayer`
   for videos (Stage 06). The focused viewer is a full-window overlay that reuses `ImageViewer` (Stage 04).
 - Images load progressively: tile thumbnail → `viewer-fit` preview → original through a `panelyth-media:` token URL
-  when zoomed past the preview (ADR-0009). Videos always play from a token URL with HTTP Range.
+  when zoomed past the preview (ADR-0009). Videos play from a token URL with HTTP Range; those Chromium can't
+  play (AVI, WMV, old codecs) play as a conversion streamed from the same kind of URL.
 - Both components move to a shared package when the commander's quick view needs them (Stage C05).
 
 ## Selection, clipboard and jobs

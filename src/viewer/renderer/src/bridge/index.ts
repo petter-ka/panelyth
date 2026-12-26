@@ -20,6 +20,7 @@ import type {
   CopyImageResult,
   CopyPathsResult,
   DragStartResult,
+  DragTakeResult,
   LibraryState,
   ListDirsResult,
   Place,
@@ -232,6 +233,9 @@ export const bridge = {
   /** Files to other apps (ADR-0040): main starts the OS's drag of the selection. */
   dragStart: (selection: SelectionDescriptor): Promise<DragStartResult> =>
     unwrap(() => api().drag.start(selection)),
+  /** Files dropped from another app (ADR-0049), as a selection. */
+  dragTake: (files: readonly File[]): Promise<DragTakeResult> =>
+    unwrap(() => api().drag.take(files)),
   copyText: async (text: string): Promise<void> => {
     await unwrap(() => api().clipboard.copyText(text))
   },

@@ -1,0 +1,25 @@
+{
+  "id": 232,
+  "ok": true,
+  "r": {
+    "count": 1,
+    "folder": {
+      "dirId": 41,
+      "path": "/fixtures/golden"
+    },
+    "missing": 0,
+    "selection": {
+      "exclude": [],
+      "include": [],
+      "queryId": 18,
+      "ranges": [
+        [
+          0,
+          1
+        ]
+      ],
+      "version": 1
+    }
+  },
+  "t": "res"
+}

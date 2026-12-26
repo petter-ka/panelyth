@@ -395,7 +395,7 @@ const ThumbTile = memo(function ThumbTile({ side, store, thumbs, index, entry, s
             item={shown}
             box={m.tile}
             // A mark is the tile's accent frame; the cursor is drawn around the whole tile.
-            visual={{ selected: marked, focused: false, dragOver: false }}
+            visual={{ selected: marked, focused: false }}
             thumbs={thumbs}
             fallback={<TypeGlyph glyph={glyphOf(shown)} size={glyph} muted={isMuted(shown)} />}
           />

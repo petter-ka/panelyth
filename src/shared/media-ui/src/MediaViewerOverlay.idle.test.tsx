@@ -21,6 +21,8 @@ vi.mock("./viewerImages", () => ({
         durationMs: 60_000,
         videoCodec: "h264",
         audioCodec: "aac",
+        convertible: false,
+        converted: false,
       },
     },
   }),

@@ -212,7 +212,7 @@ in a full-window app overlay; Esc returns to the pane and playback continues. Th
 fullscreen support. Images keep opening the focused viewer. Volume and mute carry over to the next video for the session. Video tiles show the poster with a small
 play badge.
 
-Failures say what happened: "This video can't be played here" names the codec ("H.265 (HEVC) video isn't supported
+A video Chromium can't play is converted while it plays (ADR-0009). Failures say what happened: "This video can't be played here" names the codec ("H.265 (HEVC) video isn't supported
 by the built-in player.") and offers **Open with default app**; a moved file offers **Try again**; a damaged file says
 so. The focused viewer suspends the pane (a playing video stops).
 
@@ -237,6 +237,8 @@ that range. After a plain click, nothing else is selected, so Shift behaves as u
 everything currently selected, including earlier Shift ranges. Pressing on a tile inside a
 multi-selection keeps the selection so it can be dragged; releasing without a drag selects only that tile. A drag
 carries the selected files onto a folder tile or the folder tree (copy or move) and into other apps (ADR-0040).
+Files dragged in from another app go into the folder tile or sidebar folder under the pointer, or into the open folder
+anywhere else; the same copy-or-move question comes first (ADR-0049).
 
 ## Context menus
 

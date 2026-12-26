@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { beginOwnDrag, endOwnDrag, ownDrag } from "./ownDrag"
+import { beginOwnDrag, endOwnDrag, foreignFiles, ownDrag } from "./ownDrag"
 
 const files = { types: ["Files"] } as unknown as DataTransfer
 const text = { types: ["text/plain"] } as unknown as DataTransfer
@@ -30,5 +30,20 @@ describe("own drag (ADR-0040)", () => {
     beginOwnDrag("right")
     window.dispatchEvent(new FocusEvent("blur"))
     expect(ownDrag(files)).toBeNull()
+  })
+})
+
+describe("files from other apps (ADR-0049)", () => {
+  it("are files that this view is not dragging itself", () => {
+    expect(foreignFiles(files)).toBe(true)
+    expect(foreignFiles(text)).toBe(false)
+    expect(foreignFiles(null)).toBe(false)
+    beginOwnDrag("left")
+    expect(foreignFiles(files)).toBe(false)
+  })
+
+  it("are not a picture dragged out of a web page", () => {
+    const picture = { types: ["text/uri-list", "text/html", "Files"] } as unknown as DataTransfer
+    expect(foreignFiles(picture)).toBe(false)
   })
 })

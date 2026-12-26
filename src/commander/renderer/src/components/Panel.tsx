@@ -232,7 +232,7 @@ export const Panel = forwardRef<PanelHandle, PanelProps>(function Panel(
       <DriveBar side={side} />
       <TabBar side={side} />
       <PathBar ref={pathBar} side={side} active={active} onDone={() => list.current?.focus()} />
-      <div data-menu-area className="relative flex min-h-0 flex-1 flex-col">
+      <div data-menu-area className="drop-target drop-area flex min-h-0 flex-1 flex-col">
         {view === "brief" ? (
           <BriefView
             ref={list}

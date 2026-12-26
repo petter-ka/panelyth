@@ -49,7 +49,7 @@ type Rendered struct {
 // Render decodes p fully, downscales to maxEdge, applies orientation and
 // encodes. The caller has already reserved memory for p.Pixels().
 func Render(p Probe, maxEdge int) (Rendered, error) {
-	img, err := DecodeFile(p)
+	img, err := decodeAt(p, maxEdge)
 	if err != nil {
 		return Rendered{}, err
 	}

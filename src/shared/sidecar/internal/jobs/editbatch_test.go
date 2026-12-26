@@ -160,9 +160,10 @@ func TestEditBatchWritesBesideAndSkipsWhatIsNoPicture(t *testing.T) {
 	if s.State != StateCompleted || s.Done != 4 || s.Failed != 0 {
 		t.Fatalf("batch: %+v %v", s, b.errors(s.JobID))
 	}
-	// The folder and the video are left out (files that are no media are
-	// not in a viewer's selection to begin with).
-	if s.Skipped != 2 || s.Total != 6 {
+	// The folder, the video and the picture that needs ffmpeg (not set up
+	// here) are left out; files that are no media are not in a viewer's
+	// selection to begin with.
+	if s.Skipped != 3 || s.Total != 7 {
 		t.Errorf("skipped %d of %d", s.Skipped, s.Total)
 	}
 	if s.BytesTotal == 0 || s.BytesDone != s.BytesTotal {

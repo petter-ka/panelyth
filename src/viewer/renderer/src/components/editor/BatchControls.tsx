@@ -65,7 +65,7 @@ const WARNING_TEXT: Record<BatchWarning, string> = {
   trashUnavailable: msg(
     "A drive here has no trash, so nothing can be replaced safely. Choose another destination or policy.",
   ),
-  formatChange: msg("WebP can't be written: those pictures are saved as PNG."),
+  formatChange: msg("Some formats can't be written: those pictures are saved as PNG."),
   alphaLoss: msg("JPEG has no transparency: transparent areas become white."),
 }
 

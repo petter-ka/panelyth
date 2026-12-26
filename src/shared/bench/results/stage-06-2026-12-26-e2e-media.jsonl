@@ -1,0 +1,20 @@
+{"at":"2026-12-26T08:43:34.630Z","test":"converted-video","name":"old.avi","playToPictureMs":530,"seekToPictureMs":684}
+{"at":"2026-12-26T08:43:41.023Z","test":"converted-video","name":"old.wmv","playToPictureMs":395,"seekToPictureMs":611}
+{"at":"2026-12-26T08:50:18.078Z","test":"posters","source":"1080p H.264, 8 s","visiblePosters":26,"coldAllPostersMs":1348,"warmAllPostersMs":266}
+{"at":"2026-12-26T08:50:20.563Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":424,"seekMs":217,"longTasksOver50":0}
+{"at":"2026-12-26T08:50:23.900Z","test":"dblclick-media-window","dblclickToPlayingMs":397}
+{"at":"2026-12-26T08:50:34.280Z","test":"converted-video","name":"old.avi","playToPictureMs":1052,"seekToPictureMs":618}
+{"at":"2026-12-26T08:50:40.642Z","test":"converted-video","name":"old.wmv","playToPictureMs":399,"seekToPictureMs":613}
+{"at":"2026-12-26T09:20:02.294Z","test":"dblclick-media-window","dblclickToPlayingMs":291}
+{"at":"2026-12-26T09:20:09.848Z","test":"converted-video","name":"old.avi","playToPictureMs":505,"seekToPictureMs":615}
+{"at":"2026-12-26T09:20:16.196Z","test":"converted-video","name":"old.wmv","playToPictureMs":396,"seekToPictureMs":605}
+{"at":"2026-12-26T09:21:00.603Z","test":"posters","source":"1080p H.264, 8 s","visiblePosters":26,"coldAllPostersMs":1201,"warmAllPostersMs":343}
+{"at":"2026-12-26T09:21:03.412Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":455,"seekMs":206,"longTasksOver50":1}
+{"at":"2026-12-26T09:21:14.764Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":189,"seekMs":221,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:18.402Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":173,"seekMs":202,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:22.116Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":205,"seekMs":213,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:25.218Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":380,"seekMs":216,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:28.066Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":509,"seekMs":200,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:30.912Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":424,"seekMs":230,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:33.984Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":152,"seekMs":225,"longTasksOver50":0}
+{"at":"2026-12-26T09:21:36.755Z","test":"playback","source":"1080p H.264 + AAC","selectToMetadataMs":442,"seekMs":213,"longTasksOver50":0}

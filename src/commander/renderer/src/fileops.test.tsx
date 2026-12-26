@@ -226,12 +226,115 @@ describe("copy and move", () => {
       destinationDirId: 20,
       what: "file000001.txt",
     })
-    // Files from another app are not taken (only this app's own drag).
-    act(() => useFilesStore.setState({ copy: null }))
+    expect(fake.api.drag.take).not.toHaveBeenCalled()
+  })
+
+  /** What the page sees of files another app drags: the types, then the files at the drop. */
+  const foreign = (...names: string[]) => ({
+    types: ["Files"],
+    files: names.map((n) => new File(["x"], n)),
+    getData: () => "",
+    dropEffect: "",
+  })
+  const dropOnRight = async (dataTransfer: object) => {
+    const body = grid("right").children[0]!
+    let taken = false
     await act(async () => {
-      fireEvent.drop(body, { dataTransfer: files })
+      taken = !fireEvent.dragOver(body, { dataTransfer })
+      fireEvent.drop(body, { dataTransfer })
     })
+    return taken
+  }
+
+  it("takes files from another app: the copy dialog with the panel's folder (ADR-0049)", async () => {
+    const fake = await start()
+    // A mark in the panel dropped on is not what is copied, and stays.
+    await cursorTo(3)
+    await key("left", { key: "Insert" })
+    const data = foreign("holiday.jpg")
+    expect(await dropOnRight(data)).toBe(true)
+    // Never "move": the other app would delete its files during the copy.
+    expect(data.dropEffect).toBe("copy")
+    expect(fake.api.drag.take).toHaveBeenCalledWith(data.files)
+    expect(useFilesStore.getState().copy).toMatchObject({
+      kind: "copy",
+      side: "right",
+      dropped: true,
+      destination: DST.path,
+      destinationDirId: 20,
+      what: "holiday.jpg",
+    })
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId("copy-dialog"))
+    })
+    expect(fake.api.files.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: "copy",
+        destinationDirId: 20,
+        source: { selection: expect.objectContaining({ queryId: 900 }) },
+      }),
+    )
+    const marks = useMarksStore.getState().left
+    expect(marks.include.size + marks.ranges.length).toBe(1)
+  })
+
+  it("frames the target under the pointer, and flashes the one that took the drop", async () => {
+    await start()
+    const data = { dataTransfer: foreign("a.txt") }
+    const area = grid("right").closest("[data-menu-area]")!
+    const tab = screen.getByTestId("tab-right-0")
+    fireEvent.dragOver(grid("right").children[0]!, data)
+    expect(area).toHaveAttribute("data-drop-over")
+    fireEvent.dragOver(tab, data)
+    expect(area).not.toHaveAttribute("data-drop-over")
+    expect(tab).toHaveAttribute("data-drop-over")
+    fireEvent.dragLeave(tab, data)
+    expect(tab).not.toHaveAttribute("data-drop-over")
+    await dropOnRight(foreign("a.txt"))
+    expect(area).not.toHaveAttribute("data-drop-over")
+    expect(area).toHaveAttribute("data-dropped")
+  })
+
+  it("starts at once when drops are not confirmed", async () => {
+    const fake = await start()
+    act(() => updateSettings({ confirmDrop: false }))
+    await dropOnRight(foreign("a.txt", "b.txt"))
     expect(useFilesStore.getState().copy).toBeNull()
+    expect(fake.api.files.start).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "copy", destinationDirId: 20 }),
+    )
+  })
+
+  it("says so when the files are in that folder already, or are no files", async () => {
+    const fake = await start()
+    const here = {
+      selection: { queryId: 900, version: 1, ranges: [[0, 1]], include: [], exclude: [] },
+      count: 1,
+      missing: 0,
+      folder: { dirId: 20, path: DST.path },
+    }
+    fake.api.drag.take.mockResolvedValueOnce({ ok: true, r: here } as never)
+    await dropOnRight(foreign("a.txt"))
+    expect(useFilesStore.getState()).toMatchObject({
+      copy: null,
+      notice: "The dropped items are already in this folder.",
+    })
+    fake.api.drag.take.mockResolvedValueOnce({
+      ok: false,
+      e: { code: "NOT_FOUND", message: "none", retryable: false },
+    } as never)
+    await dropOnRight(foreign("a.txt"))
+    expect(useFilesStore.getState()).toMatchObject({
+      copy: null,
+      notice: "The dropped items can't be read as files.",
+    })
+    expect(fake.api.files.start).not.toHaveBeenCalled()
+  })
+
+  it("leaves a picture dragged out of a web page alone", async () => {
+    const fake = await start()
+    expect(await dropOnRight({ ...foreign("a.png"), types: ["text/html", "Files"] })).toBe(false)
+    expect(fake.api.drag.take).not.toHaveBeenCalled()
   })
 })
 

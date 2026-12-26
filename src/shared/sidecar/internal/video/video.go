@@ -14,6 +14,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"math"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"panelyth/sidecar/internal/media"
 	"panelyth/sidecar/internal/platform"
 )
 
@@ -50,6 +52,9 @@ const (
 	// maxConcurrentProbes bounds ffprobe processes started by media.resolve
 	// (a user holding an arrow key must not fork a process per step).
 	maxConcurrentProbes = 2
+	// protocols ffmpeg may use: a file that is really a playlist must not
+	// make it fetch anything.
+	protocols = "file,pipe"
 )
 
 // Info is what ffprobe reports about a file.
@@ -153,6 +158,7 @@ type probeJSON struct {
 		CodecName string `json:"codec_name"`
 		Width     int    `json:"width"`
 		Height    int    `json:"height"`
+		SAR       string `json:"sample_aspect_ratio"`
 		Duration  string `json:"duration"`
 		// Attached pictures (cover art in .mkv/.mp4) are not the video.
 		Disposition struct {
@@ -174,8 +180,8 @@ func (t *Tools) probe(ctx context.Context, path string) (Info, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	out, err := run(ctx, t.FFprobe, maxProbeBytes,
-		"-v", "error", "-print_format", "json",
-		"-show_entries", "format=duration:stream=codec_type,codec_name,width,height,duration:stream_disposition=attached_pic:stream_tags=rotate:stream_side_data=rotation",
+		"-v", "error", "-protocol_whitelist", protocols, "-print_format", "json",
+		"-show_entries", "format=duration:stream=codec_type,codec_name,width,height,sample_aspect_ratio,duration:stream_disposition=attached_pic:stream_tags=rotate:stream_side_data=rotation",
 		"-i", path)
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
@@ -200,7 +206,7 @@ func parseProbe(out []byte) (Info, error) {
 		switch {
 		case s.CodecType == "video" && s.Disposition.AttachedPic == 0 && info.VideoCodec == "":
 			info.VideoCodec = s.CodecName
-			info.Width, info.Height = s.Width, s.Height
+			info.Width, info.Height = displayWidth(s.Width, s.SAR), s.Height
 			rot := 0.0
 			if r, err := strconv.ParseFloat(s.Tags.Rotate, 64); err == nil {
 				rot = r
@@ -233,6 +239,18 @@ func parseProbe(out []byte) (Info, error) {
 	return info, nil
 }
 
+// displayWidth stretches a stored width by the shape of its pixels ("64:45";
+// DVD, DV and television pictures).
+func displayWidth(w int, sar string) int {
+	a, b, _ := strings.Cut(sar, ":")
+	num, err1 := strconv.ParseFloat(a, 64)
+	den, err2 := strconv.ParseFloat(b, 64)
+	if err1 != nil || err2 != nil || num <= 0 || den <= 0 || num/den > 8 || den/num > 8 {
+		return w
+	}
+	return int(math.Round(float64(w) * num / den))
+}
+
 // PosterTime picks the frame for the poster: 10 % into the video (past
 // black intros and fades), at most 10 s in; 0 when the duration is unknown.
 func PosterTime(durationMs int64) time.Duration {
@@ -260,15 +278,24 @@ func (t *Tools) frame(ctx context.Context, path string, at time.Duration, maxEdg
 	ctx, cancel := context.WithTimeout(ctx, frameTimeout)
 	defer cancel()
 	edge := strconv.Itoa(maxEdge)
-	scale := "scale=w='min(iw," + edge + ")':h='min(ih," + edge + ")':force_original_aspect_ratio=decrease"
-	out, err := run(ctx, t.FFmpeg, maxFrameBytes,
-		"-nostdin", "-v", "error", "-threads", "1",
+	scale := "scale=w='iw*sar':h=ih,setsar=1,scale=w='min(iw," + edge + ")':h='min(ih," + edge + ")':force_original_aspect_ratio=decrease"
+	args := []string{"-nostdin", "-v", "error", "-threads", "1", "-protocol_whitelist", protocols}
+	seek := []string{"-ss", strconv.FormatFloat(at.Seconds(), 'f', 3, 64)}
+	switch {
+	case at <= 0:
+		// No seek at all: one to 0 can lose the first keyframe (Command.SeekOption).
+		args = append(args, "-i", path)
+	case at < time.Second && unreadableExts[media.Ext(filepath.Base(path))]:
+		// Nor one close to it: decode up to `at` instead.
+		args = append(append(args, "-i", path), seek...)
+	default:
 		// Input seeking: jumps to the keyframe before `at`, then decodes up to it.
-		"-ss", strconv.FormatFloat(at.Seconds(), 'f', 3, 64),
-		"-i", path,
+		args = append(append(args, seek...), "-i", path)
+	}
+	out, err := run(ctx, t.FFmpeg, maxFrameBytes, append(args,
 		"-map", "0:V:0", "-an", "-sn", "-dn",
 		"-frames:v", "1", "-vf", scale,
-		"-f", "image2pipe", "-c:v", "png", "-pix_fmt", "rgb24", "pipe:1")
+		"-f", "image2pipe", "-c:v", "png", "-pix_fmt", "rgb24", "pipe:1")...)
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, ErrTimeout
 	}
@@ -289,33 +316,50 @@ func (t *Tools) frame(ctx context.Context, path string, at time.Duration, maxEdg
 // run executes a tool and returns stdout (bounded). stderr is kept short
 // for the error message.
 func run(ctx context.Context, bin string, limit int64, args ...string) ([]byte, error) {
+	var stdout bytes.Buffer
+	err := runTo(ctx, bin, func(r io.Reader) error {
+		if _, err := io.Copy(&stdout, io.LimitReader(r, limit+1)); err != nil {
+			return err
+		}
+		if int64(stdout.Len()) > limit {
+			return fmt.Errorf("%s output exceeds %d bytes", filepath.Base(bin), limit)
+		}
+		return nil
+	}, args...)
+	if err != nil {
+		return nil, err
+	}
+	return stdout.Bytes(), nil
+}
+
+// runTo executes a tool and hands its stdout to read; when read fails, the
+// tool is stopped. The tool's own error, with what it said, comes first.
+func runTo(ctx context.Context, bin string, read func(io.Reader) error, args ...string) error {
 	cmd := exec.CommandContext(ctx, bin, args...)
 	hideWindow(cmd)
 	cmd.WaitDelay = time.Second
-	var stdout bytes.Buffer
 	var stderr limitedBuffer
 	stderr.limit = 512
 	cmd.Stderr = &stderr
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
-	_, copyErr := io.Copy(&stdout, io.LimitReader(pipe, limit+1))
-	if int64(stdout.Len()) > limit {
+	readErr := read(pipe)
+	if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		return nil, fmt.Errorf("%s output exceeds %d bytes", filepath.Base(bin), limit)
+		return readErr
 	}
+	// What read left over must not keep the tool waiting.
+	_, _ = io.Copy(io.Discard, pipe)
 	if err := cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("%s: %v: %s", filepath.Base(bin), err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("%s: %v: %s", filepath.Base(bin), err, strings.TrimSpace(stderr.String()))
 	}
-	if copyErr != nil {
-		return nil, copyErr
-	}
-	return stdout.Bytes(), nil
+	return readErr
 }
 
 type limitedBuffer struct {

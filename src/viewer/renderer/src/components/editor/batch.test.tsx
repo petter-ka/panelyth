@@ -385,7 +385,7 @@ describe("the output", () => {
         .getAllByTestId("batch-warning")
         .map((w) => w.textContent),
     ).toEqual([
-      "WebP can't be written: those pictures are saved as PNG.",
+      "Some formats can't be written: those pictures are saved as PNG.",
       "JPEG has no transparency: transparent areas become white.",
     ])
     expect(within(dialog).getByTestId("batch-run-dialog")).toBeDisabled()
